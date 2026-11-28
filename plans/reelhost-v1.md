@@ -1,0 +1,142 @@
+# Plan: reelhost v1
+
+## Goal
+
+A small self-hosted video host for the public portfolio. Users upload a video, a background worker turns it into multi-quality HLS with thumbnails, and the owner shares it through expiring signed links or an embed on allowed sites. The later e-learning repo uses reelhost as its video backend through a small API.
+
+## Hard rules (every phase, every worker)
+
+- Clean room. Never read, copy or reference employer code. The only input from the reference product is the behaviour list in "Reference behaviour" below, written by the orchestrator. No reference-product code, file names, comments, bucket names or URLs go into this repo.
+- House style from `CLAUDE.md`: Flask, PyMongo without an ORM, Bootstrap 5 CDN, vanilla JS, functional `modules/` taking `db` explicitly, thin routes, imports at the top, uv.
+- Never commit secrets, `.env`, uploaded media, or generated HLS output.
+- Every phase ends green on `uv run pytest` and a real run of the affected flow.
+
+## Reference behaviour (from a reference product, behaviour only)
+
+Recorded 2026-11-13 by the orchestrator after the user chose "spec only".
+
+- Quality ladder: 360p, 720p and 1080p, H.264 (`libx264`, preset medium, CRF 23), AAC 128 kb/s audio.
+- HLS VOD output: 6 second segments, full playlist (no sliding window), one master playlist listing each rung with bandwidth and resolution (about 0.8, 2.4 and 4.8 Mb/s).
+- Sources without an audio stream are handled (video-only output).
+- Scrub-preview thumbnails: one frame every 10 seconds at 120 px wide, listed in a WebVTT file the player reads.
+- Delivery: a login-gated Flask route proxied files from S3-compatible object storage.
+
+What reelhost changes on purpose: rungs above the source height are skipped; ffmpeg writes the master playlist itself; thumbnails go into one sprite sheet instead of one JPEG per frame; access uses expiring HMAC-signed links instead of a session check only; files live on local disk in v1.
+
+## Scope
+
+- In scope: accounts, upload, background transcoding with RQ and Redis, HLS ladder, poster and scrub thumbnails, video library, watch page with an hls.js player, privacy (private, unlisted, public), signed expiring links, embeds with a per-video domain allowlist, a small API key based JSON API for the e-learning repo, Docker Compose, CI, landing page and README.
+- Out of scope for v1: object storage (S3/Spaces), DRM or HLS AES encryption, live streaming, captions upload, analytics beyond a view count, payments, comments, transcoding farm or GPU encoding, resumable uploads.
+
+## Approach
+
+### Phase A: Baseline, auth and infrastructure
+
+1. `git init`, keep the scaffold's `/health`, add `tests/conftest.py` with pytest fixtures that use a real local Mongo database `reelhost_test`, dropped per session.
+2. Add auth with the `add-capability` skill (`auth`): register, login, logout, CSRF, rate limiting.
+3. Add `tests/test_clean_room.py` that fails if any tracked file contains a hashed denylist of employer names, hosts and bucket names (same approach as tradebook).
+4. `uv add rq redis`; `uv add --dev pytest fakeredis`.
+5. `sources/config.py`: `REDIS_URL`, `MEDIA_ROOT` (default `./media`, gitignored), `MAX_UPLOAD_MB` (default 2048), `SIGNING_KEY` (required in production, separate from `SECRET_KEY`). Add them to `.env.example`.
+6. `docker-compose.yml` with `mongo`, `redis`, `web` (waitress) and `worker` (`uv run rq worker reelhost`) sharing a `media` volume; `Dockerfile` with ffmpeg installed.
+7. `.github/workflows/ci.yml`: uv sync, start Mongo and Redis services, install ffmpeg, `uv run pytest`.
+→ Verify: `uv run pytest` passes; `docker compose up` serves `/health` 200 and the worker logs that it is listening on queue `reelhost`.
+
+### Phase B: Upload and transcoding pipeline
+
+1. Test first in `tests/test_media_probe.py`: `probe(path)` returns duration, width, height, has_audio for a generated fixture (`ffmpeg -f lavfi testsrc` plus `sine`, made in a session fixture, never committed), and raises `InvalidMedia` for a text file renamed `.mp4`.
+2. `modules/media_probe.py`: `probe(path)` with `ffprobe -print_format json`.
+3. Test first in `tests/test_ladder.py`: `ladder_for(height)` returns only rungs at or below the source (a 480p source gets 360p only plus a source-height rung capped at 480p; a 1080p source gets 360, 720, 1080).
+4. `modules/ladder.py`: rung table from "Reference behaviour" and `ladder_for(height)`.
+5. `modules/transcode.py`: `build_hls_command(src, out_dir, rungs, has_audio)` returns the ffmpeg argument list (one `-filter_complex` split and scale, `-var_stream_map`, `-master_pl_name master.m3u8`, `-hls_time 6`, `-hls_playlist_type vod`, segment names `v%v/seg_%05d.ts`). Unit-test the argument list for the audio and no-audio cases.
+6. `modules/thumbnails.py`: poster at 10 percent of duration (`poster.jpg`, 1280 wide) and a scrub sprite: frames every 10 s at 160 px in a 10-column `sprite.jpg`, plus `thumbs.vtt` with `#xywh=` fragments. Unit-test the VTT text for a 25 s duration.
+7. `modules/videos.py`: `create_video(db, owner_id, title, filename)`, `set_status(db, video_id, status, **fields)`, `list_videos(db, owner_id)`, `get_video(db, video_id)`, `delete_video(db, video_id)` (removes `MEDIA_ROOT/<id>/`). Status flow: `uploaded → queued → processing → ready` or `failed` with an error message.
+8. `modules/jobs.py`: `process_video(video_id)` is the RQ job: probe, transcode, thumbnails, write `duration`, `width`, `height`, `rungs`, then `ready`. Any exception sets `failed` with the stderr tail and keeps the original upload for retry. `enqueue_video(queue, video_id)` with a job timeout from duration.
+9. Routes in `reelhost.py`: `GET/POST /upload` (login required, streams the file to `MEDIA_ROOT/<id>/source.<ext>`, rejects over `MAX_UPLOAD_MB` and files that fail `probe`), `POST /videos/<id>/retry`, `POST /videos/<id>/delete` (owner only).
+10. Integration test with fakeredis and `Queue(is_async=False)`: upload a 12 s fixture, the job runs, status is `ready`, `master.m3u8` lists the expected rungs, each variant playlist has `#EXT-X-ENDLIST`.
+→ Verify: run the real stack, upload a phone video and a no-audio clip, both reach `ready`; a corrupt file is rejected at upload; a job killed mid-transcode ends `failed` with a readable message, and Retry then reaches `ready`.
+
+### Phase C: Library, watch page and signed delivery
+
+1. Test first in `tests/test_signing.py`: `sign(video_id, expires_at)` and `verify(video_id, token)` with HMAC-SHA256 over `video_id|expires_at` using `SIGNING_KEY`; expired, tampered and other-video tokens fail; comparison uses `hmac.compare_digest`.
+2. `modules/signing.py` with those two functions.
+3. `GET /v/<id>/hls/<path>`: serves files under `MEDIA_ROOT/<id>/hls/` only (reject `..` and absolute paths through `werkzeug.security.safe_join`). Access rule: owner session, or `public`, or a valid `t` token. For `.m3u8` responses, rewrite each URI line to carry the same `t` so segments and variant playlists stay authorised. Correct content types for `.m3u8`, `.ts`, `.jpg`, `.vtt`. Tests for each access case and for path traversal.
+4. Privacy field on videos: `private` (owner and signed links), `unlisted` (anyone with the page URL, token minted per page view), `public` (also listed on the owner's public channel page).
+5. Library page `/videos`: the owner's videos with status, duration, privacy, and Retry or Delete.
+6. Watch page `/watch/<id>`: native `<video>` with hls.js from jsDelivr (pinned version) and native HLS fallback on Safari, poster, quality menu (Auto plus each rung), scrub preview from `thumbs.vtt`, keyboard shortcuts. The page mints a token valid for `duration + 2 h`.
+7. Share dialog: owner creates a signed link with an expiry (1 hour, 1 day, 7 days) and copies it.
+→ Verify: in a real browser, play each rung, switch quality, seek with scrub preview; a private video plays from a signed link in a private window and stops working after expiry; a tampered token gets 403.
+
+### Phase D: Embeds and the e-learning API
+
+1. `GET /embed/<id>`: minimal player page for iframes. Per-video `embed_domains` list; the response sets `Content-Security-Policy: frame-ancestors <domains>` (or `'none'` when empty) and still needs a token for private videos.
+2. Embed code box on the watch page (iframe snippet with width, height and `allowfullscreen`).
+3. API keys: `modules/api_keys.py` creates and revokes per-user keys, stored as SHA-256 hashes, shown once.
+4. JSON API under `/api/v1` (key in `Authorization: Bearer`): `GET /videos`, `GET /videos/<id>` (status, duration, rungs, poster URL), `POST /videos/<id>/links` returning a signed playlist URL and embed URL with a requested expiry (max 7 days). Errors use the scaffold's JSON error handler.
+5. Tests for key hashing, revoked keys, cross-user access (404), and expiry caps.
+→ Verify: a local static HTML page on an allowed origin embeds a private video through an API-minted link; the same embed on a non-allowed origin is blocked by the browser.
+
+### Phase E: Landing page, docs and demo
+
+1. Landing page at `/` per the approved design.
+2. `scripts/seed_demo.py` creates a demo user and transcodes two generated or openly licensed clips (credit them in `docs/assets.md`).
+3. README: what it does, architecture diagram (web, worker, Redis, Mongo, disk), quick start with Docker Compose, API examples, security notes (signed links, frame-ancestors, upload limits), screenshots.
+→ Verify: fresh clone, `docker compose up`, seed, play the demo videos.
+
+## UI / Design
+
+- Prototype: required. New product with no `DESIGN.md`.
+- Design question: what do the library, watch page and embed player look like, and how does the share and embed flow sit on the watch page (side panel, modal, or tabs)?
+- Next step after plan review: run `prototype-ui`, approve a direction, write `DESIGN.md` and `design/reelhost-v1/DECISIONS.md`. Phase C to E UI steps build to that file.
+
+## Schema / Data Changes
+
+- `users`: from the auth capability.
+- `videos`: `_id`, `owner_id`, `title`, `description`, `privacy`, `status`, `error`, `source_name`, `duration`, `width`, `height`, `rungs`, `embed_domains`, `views`, `created_at`, `ready_at`. Indexes on `owner_id, created_at` and `privacy, status`.
+- `api_keys`: `_id`, `owner_id`, `key_hash` (unique), `label`, `created_at`, `revoked_at`.
+- Disk: `MEDIA_ROOT/<video_id>/source.<ext>`, `hls/master.m3u8`, `hls/v<n>/…`, `poster.jpg`, `sprite.jpg`, `thumbs.vtt`.
+
+## Acceptance Criteria
+
+- [ ] Upload of a valid video reaches `ready` with only rungs at or below the source height, 6 s segments, and a master playlist ffmpeg wrote.
+- [ ] Videos without audio transcode and play.
+- [ ] Invalid or oversized uploads are rejected before queueing; failed jobs show the reason and can be retried.
+- [ ] Private videos play only for the owner or with a valid unexpired token; tampered, expired and other-video tokens get 403; path traversal gets 404.
+- [ ] Watch page plays in Chrome and Safari, with quality switching and scrub previews.
+- [ ] Embeds work only on listed domains.
+- [ ] API keys are stored hashed; the API mints links with a capped expiry and cannot reach another user's videos.
+- [ ] `uv run pytest` and CI pass; `docker compose up` runs web and worker.
+- [ ] No employer code or names in the repo (clean-room test passes).
+
+## Tests
+
+- Unit: probe, ladder, ffmpeg command builder, VTT builder, signing, API keys.
+- Integration: upload to `ready` with fakeredis and a synchronous queue; delivery access matrix; path traversal; API.
+- Manual: real browser playback, signed link expiry, embed allowlist, Docker Compose stack.
+- Location: `tests/`. Fixtures are generated with ffmpeg at test time, never committed.
+
+## Rollback
+
+Each phase is a separate commit on a new repo. Revert the phase commit. Media lives outside git; deleting `MEDIA_ROOT/<id>/` and the `videos` document removes a video.
+
+## Dependencies
+
+- Add: `rq`, `redis`; dev: `pytest`, `fakeredis`. Auth capability dependencies as that bundle adds them.
+- System: ffmpeg and ffprobe (7.x locally, Debian package in Docker), Redis 7 (Docker locally, since it is not installed on this Mac), MongoDB 7.
+- Frontend: hls.js from jsDelivr, pinned.
+
+## Decisions Log
+
+| Decision | Chosen | Alternatives Considered | Why |
+|----------|--------|------------------------|-----|
+| Repo name | reelhost | tayang, siaran, reelhost | User preference |
+| Background jobs | RQ + Redis | Mongo-backed worker, RQ + Redis, in-process thread | User preference |
+| Accounts | Multi-user accounts | Multi-user accounts, single admin | User preference; fits the e-learning repo consuming it |
+| Player | hls.js + native `<video>` | hls.js + native `<video>`, Video.js | User preference |
+| Use of the reference product | Spec only: behaviour list written by the orchestrator | Spec only, copy freely, strict clean room | User preference; keeps the public repo clean-room |
+| Storage | Local disk under `MEDIA_ROOT` | S3/Spaces via add-capability storage | Self-hosted demo stays one `docker compose up`; upgrade path is the storage capability in a later version |
+| Master playlist | Written by ffmpeg (`-master_pl_name`, `-var_stream_map`) | Hand-written master file | Bandwidth and codecs come from the real encode instead of fixed numbers |
+| Ladder | Skip rungs above source height | Always 360/720/1080 | Avoids upscaling and wasted storage |
+| Scrub thumbnails | One sprite plus `#xywh` VTT | One JPEG per frame | One request instead of hundreds |
+| Access control | HMAC-signed expiring token, propagated by rewriting playlists | Session only, signed per-segment URLs pre-written to disk | Works for embeds and the API without cookies; playlists on disk stay token-free |
+| Embed restriction | CSP `frame-ancestors` per video | Referer checks | Enforced by the browser and not trivially spoofed |
+| Tests against Mongo | Real local Mongo test DB | mongomock | Same as tradebook; catches real query behaviour |

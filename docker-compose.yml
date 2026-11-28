@@ -1,0 +1,77 @@
+# One command brings up the whole stack: MongoDB, Redis, the waitress web
+# server and the RQ transcoding worker.
+#
+#   docker compose up --build
+#
+# Media lives on a shared volume mounted at /app/media so the worker's output
+# is readable by the web process. Override SECRET_KEY and SIGNING_KEY with real
+# random values before exposing this to a network.
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 })"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  web:
+    build: .
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      MONGO_URI: mongodb://mongo:27017
+      DB_NAME: ${DB_NAME:-reelhost}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-compose-dev-secret-change-me}
+      SIGNING_KEY: ${SIGNING_KEY:-compose-dev-signing-change-me}
+      SITE_URL: ${SITE_URL:-http://localhost:5000}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-2048}
+    ports:
+      - "${PORT:-5000}:5000"
+    volumes:
+      - media:/app/media
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: uv run rq worker reelhost
+    environment:
+      APP_ENV: production
+      MONGO_URI: mongodb://mongo:27017
+      DB_NAME: ${DB_NAME:-reelhost}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:-compose-dev-secret-change-me}
+      SIGNING_KEY: ${SIGNING_KEY:-compose-dev-signing-change-me}
+    volumes:
+      - media:/app/media
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  mongo-data:
+  redis-data:
+  media:

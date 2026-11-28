@@ -1,0 +1,30 @@
+[project]
+name = "reelhost"
+version = "0.1.0"
+description = "Self-hosted video host: upload, multi-quality HLS streaming, thumbnails, signed links and embeds."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "flask>=3.0.0",
+    "flask-limiter>=3.5.0",
+    "flask-login>=0.6.0",
+    "flask-wtf>=1.2.0",
+    "pymongo>=4.6.0",
+    "python-dotenv>=1.0.0",
+    "redis>=8.2.0",
+    "rq>=3.0.0",
+    "waitress>=3.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "fakeredis>=2.41.0",
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 88

@@ -1,0 +1,11 @@
+.git
+.venv
+__pycache__/
+*.pyc
+.env
+.DS_Store
+.pytest_cache/
+.ruff_cache/
+.orchestrate/
+media/
+plans/

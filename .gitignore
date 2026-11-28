@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.env
+.DS_Store
+.venv/
+*.log
+
+# Generated media (transcodes, posters, sprite sheets) — never commit.
+media/
+
+# Orchestration scaffolding owned by the orchestrator, not part of the repo.
+.orchestrate/
+.pytest_cache/
+.ruff_cache/
