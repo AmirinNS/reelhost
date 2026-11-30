@@ -71,3 +71,16 @@ From `.orchestrate/reelhost-v1/agy-uiux-uat-report.md` (local, gitignored):
 - `<main>` landmarks and labelled `<nav>` on every page; embed textarea height on phones; mock feedback for remaining static controls.
 
 Build these during Phase C to E rather than reworking the prototype.
+
+## Public pages (added 2026-11-30, owner decision)
+
+Anonymous visitors get a dark, browsable site; owner pages keep the approved layouts above.
+
+- Theme: public home, search results, channel pages and the watch page all use the `.rh-dark` tokens from `DESIGN.md`. No new colours.
+- Navbar (public): brand, a search box (`role="search"`, labelled "Search videos"), and "Sign in". When the owner is logged in it also shows Library, Uploads and `+ Upload`.
+- Home `/`: one intro line with links to the GitHub repo and About; a scrollable row of tag chips (All first, `aria-pressed` on the active chip); Newest and Most viewed as a segmented toggle; the same poster card as the library (poster link, title link, duration badge, channel name and views; no status pills, because only ready videos are public); 24 per page with "Load more".
+- Search `/search?q=`: the same grid with "Results for "<query>"" as the heading and an empty state that suggests clearing the search.
+- Watch page for viewers: the rail heading is "Up next"; Share, Embed, Edit details and Delete appear only for the owner. A credit line under the description shows creator, licence and source link when a video has them.
+- Channel `/c/<channel>`: a header with the channel name and video count above the same grid.
+- States: empty home ("No public videos yet"), search with no results, loading uses grey poster placeholders, an unknown channel shows the "not found" page.
+- Layout rules: the same 390 px reflow, focus outlines, 24 px minimum targets and AA contrast requirements as the rest of the product.

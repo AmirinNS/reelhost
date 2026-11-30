@@ -26,7 +26,7 @@ Every media setting below comes from a public specification or the FFmpeg docume
 ## Scope
 
 - In scope: accounts, upload, background transcoding with RQ and Redis, HLS ladder, poster and scrub thumbnails, video library, watch page with an hls.js player, privacy (private, unlisted, public), signed expiring links, embeds with a per-video domain allowlist, a small API key based JSON API for the e-learning repo, Docker Compose, CI, landing page and README.
-- Out of scope for v1: object storage (S3/Spaces), DRM or HLS AES encryption, live streaming, captions upload, analytics beyond a view count, payments, comments, transcoding farm or GPU encoding, resumable uploads.
+- Out of scope for v1: object storage (S3/Spaces), DRM or HLS AES encryption, live streaming, captions upload, analytics beyond a view count, payments, comments, likes, subscriptions, recommendations beyond tag matching, transcoding farm or GPU encoding, resumable uploads.
 
 ## Approach
 
@@ -88,12 +88,20 @@ Goal: a recruiter can try the real upload pipeline with a shared demo login, wit
 5. Tests for key hashing, revoked keys, cross-user access (404), and expiry caps.
 → Verify: a local static HTML page on an allowed origin embeds a private video through an API-minted link; the same embed on a non-allowed origin is blocked by the browser.
 
-### Phase E: Landing page, docs and demo
+### Phase E: Public showcase, docs and demo
 
-1. Landing page at `/` per the approved design.
-2. `scripts/seed_demo.py` creates a demo user and transcodes two generated or openly licensed clips (credit them in `docs/assets.md`).
-3. README: what it does, architecture diagram (web, worker, Redis, Mongo, disk), quick start with Docker Compose, API examples, security notes (signed links, frame-ancestors, upload limits), screenshots.
-→ Verify: fresh clone, `docker compose up`, seed, play the demo videos.
+Goal: anonymous visitors (recruiters) land on a public, browsable video site filled with free-license videos, search and filter it, and watch with an up-next list. Owner pages stay as built in Phases C and D. Public pages use the dark tokens (see `design/reelhost-v1/DECISIONS.md`, "Public pages").
+
+1. Tags: videos get a `tags` list (lower-case, at most 5, each at most 24 characters). The upload form and an "Edit details" dialog on the watch page let the owner set title, description and tags. Test first in `tests/test_tags.py` (normalising, limits, owner only).
+2. Public home at `/` (replaces the scaffold item list): dark navbar with the brand, a search box and "Sign in" (or the owner's menu when logged in); a short intro line ("Self-hosted video streaming, built with Flask, ffmpeg and HLS" with links to the GitHub repo and an About section); a row of tag chips (All plus the most used tags); "Newest" and "Most viewed" tabs; the poster grid of `public` + `ready` videos only, 24 per page with a "Load more" link. Empty state when there are no public videos. Test first in `tests/test_public_home.py`: private, unlisted and not-ready videos never appear; tag and sort filters work; anonymous access works.
+3. Search at `/search?q=`: a MongoDB text index on title, description and tags, public and ready videos only, results in the same grid with the query echoed and a plain empty state. Queries are capped at 100 characters. Tests for matching, the public-only rule and an empty query redirecting to `/`.
+4. Watch page for anonymous viewers: public videos play without login; the "In this library" rail becomes "Up next" for viewers, listing other public videos that share a tag first, then the most viewed, up to 12. The view count increments at most once per browser session per video. A credit line under the description shows the video's `credit` and `license` fields when set (for example "Big Buck Bunny, Blender Foundation, CC BY 3.0" with a link).
+5. Channel page `/c/<channel>` (from Phase C step 4) uses the same dark grid with a header (name, video count) and links from each watch page.
+6. `scripts/seed_demo.py --manifest scripts/demo_videos.json`: for each entry (`url`, `title`, `description`, `tags`, `credit`, `license`, `license_url`) download to a temporary file, create a `public` video owned by a "reelhost demo" showcase user, and run the normal transcode job. It skips entries already seeded (by URL), runs from the server shell (not through the web upload limit), and never stores the downloaded originals beyond the normal `source.*` file. Tests use a local file URL and a stub manifest; no network in tests.
+7. `scripts/demo_videos.json`: a mix chosen by the owner on 2026-11-30: Blender open movies (CC BY, credit required) plus 8 to 10 short Pexels or Pixabay clips (their free licenses). The orchestrator fills in the verified download URLs and licences before seeding; the worker does not download anything from the internet.
+8. `docs/assets.md`: one row per demo video with title, creator, licence and source link.
+9. README: what it does, a link to the live site, architecture diagram (web, worker, Redis, Mongo, disk, Cloudflare Tunnel), quick start with Docker Compose, API examples, security notes (signed links, frame-ancestors, upload limits, demo limits), screenshots and a 30 second demo GIF.
+→ Verify: `uv run pytest` passes; on the real stack, seed two short local clips through a stub manifest, then as an anonymous visitor in a fresh browser context: browse the home grid, filter by a tag, search by title, play a video, see Up next and the credit line, open the channel page; check 390 px and 1440 px layouts and keyboard access per DECISIONS.md.
 
 ## UI / Design
 
@@ -154,4 +162,5 @@ Each phase is a separate commit on a new repo. Revert the phase commit. Media li
 | Embed restriction | CSP `frame-ancestors` per video | Referer checks | Enforced by the browser and not trivially spoofed |
 | Recruiter access | Shared demo login with tight limits and a nightly reset, plus public demo videos | Open sign-up, no demo, video-only README | Owner decision 2026-11-30: recruiters can try the real pipeline without risk to the home server's disk and CPU |
 | Closing sign-up | `REGISTRATION_OPEN` setting in the app, plus a Cloudflare WAF rule in production | WAF only, Cloudflare Access | Defence in depth; Access is not set up on the account |
+| Public face | Dark public home with search, tag chips, Newest and Most viewed, Up next and channel pages, seeded with Blender open movies and Pexels or Pixabay clips | Landing page only, light public pages | Owner decision 2026-11-30: recruiters can browse and watch like a real video site |
 | Tests against Mongo | Real local Mongo test DB | mongomock | Same as tradebook; catches real query behaviour |
