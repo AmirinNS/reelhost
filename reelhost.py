@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 from flask import (
     Flask,
     Response,
+    abort,
     flash,
     jsonify,
     redirect,
@@ -18,17 +19,22 @@ from flask_limiter.util import get_remote_address
 from flask_login import current_user, login_required, login_user, logout_user
 from flask_wtf import CSRFProtect
 from pymongo.errors import DuplicateKeyError
+from redis import Redis
+from redis.exceptions import RedisError
+from rq import Queue
 from waitress import serve
 
 # Local
-from modules import items, users
+from modules import items, jobs, users, videos
 from sources import seo
 from sources.auth import User, init_login
 from sources.config import (
     APP_ENV,
     DEBUG,
     IS_PRODUCTION,
+    MAX_UPLOAD_MB,
     PORT,
+    REDIS_URL,
     SECRET_KEY,
     SITE_URL,
     db,
@@ -55,6 +61,15 @@ app.config.update(
 )
 
 init_login(app)   # flask-login + unique index on users.email
+
+# Refuse oversized request bodies before Werkzeug spools them to disk. The 1 MB
+# slack covers the multipart headers and the title field.
+app.config["MAX_CONTENT_LENGTH"] = (MAX_UPLOAD_MB + 1) * 1024 * 1024
+videos.ensure_indexes(db)   # owner/created_at and privacy/status lookups
+
+# The transcoding worker reads jobs off this Redis queue.
+QUEUE_NAME = "reelhost"
+queue = Queue(QUEUE_NAME, connection=Redis.from_url(REDIS_URL))
 
 MIN_PASSWORD_LEN = 8
 
@@ -155,6 +170,86 @@ def login():
 def logout():
     logout_user()
     return redirect(url_for("index"))
+
+
+@app.route("/upload", methods=["GET", "POST"])
+@login_required
+def upload():
+    if request.method == "POST":
+        upload_file = request.files.get("file")
+        if upload_file is None or not upload_file.filename:
+            flash("Choose a video file to upload.", "danger")
+            return render_template("upload.html", **_upload_context()), 400
+        try:
+            video_id, info = videos.save_upload(
+                db,
+                current_user.get_id(),
+                request.form.get("title", "").strip(),
+                upload_file,
+                MAX_UPLOAD_MB * 1024 * 1024,
+            )
+        except videos.UploadRejected as exc:
+            flash(str(exc), "danger")
+            return render_template("upload.html", **_upload_context()), 400
+        videos.set_status(db, video_id, "queued", duration=info["duration"],
+                          width=info["width"], height=info["height"])
+        if _enqueue_or_fail(video_id):
+            flash("Upload received. Transcoding runs in the background.", "success")
+        return redirect(url_for("upload"))
+    return render_template("upload.html", **_upload_context())
+
+
+@app.route("/videos/<video_id>/retry", methods=["POST"])
+@login_required
+def retry_video(video_id):
+    video = _owned_video(video_id)
+    if video["status"] in ("queued", "processing"):
+        flash("That video is already being processed.", "warning")
+        return redirect(url_for("upload"))
+    videos.set_status(db, video_id, "queued")
+    if _enqueue_or_fail(video_id):
+        flash("Transcoding restarted.", "success")
+    return redirect(url_for("upload"))
+
+
+@app.route("/videos/<video_id>/delete", methods=["POST"])
+@login_required
+def delete_video(video_id):
+    _owned_video(video_id)
+    videos.delete_video(db, video_id)
+    flash("Video deleted.", "success")
+    return redirect(url_for("upload"))
+
+
+QUEUE_DOWN_MESSAGE = "Could not reach the job queue. The upload is kept; press Retry in a moment."
+
+
+def _enqueue_or_fail(video_id):
+    """Queue the transcode. When Redis is down, mark the video failed so it
+    does not sit in 'queued' forever, and tell the owner to retry."""
+    try:
+        jobs.enqueue_video(queue, video_id)
+    except RedisError:
+        app.logger.exception("Could not enqueue video %s", video_id)
+        videos.set_status(db, video_id, "failed", error=QUEUE_DOWN_MESSAGE)
+        flash(QUEUE_DOWN_MESSAGE, "warning")
+        return False
+    return True
+
+
+def _owned_video(video_id):
+    """Return the video, or 404 when it is missing or belongs to someone else."""
+    video = videos.get_video(db, video_id)
+    if video is None or not videos.is_owner(video, current_user.get_id()):
+        abort(404)
+    return video
+
+
+def _upload_context():
+    return {
+        "videos": videos.list_videos(db, current_user.get_id()),
+        "max_upload_mb": MAX_UPLOAD_MB,
+    }
 
 
 if __name__ == "__main__":

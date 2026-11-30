@@ -5,12 +5,15 @@ into multi-quality HLS with a poster and scrub thumbnails, and the owner shares
 it through expiring signed links or an embed on allowed sites. A later
 e-learning repo uses reelhost as its video backend through a small JSON API.
 
-Phase A of the plan is what the repository holds today. It covers the Flask
-baseline, email and password accounts, and the infrastructure the transcoding
-worker needs (Redis, RQ, Docker Compose, CI). Upload, transcoding, playback,
+Phases A and B of the plan are built. Phase A covers the Flask baseline, email
+and password accounts, and the infrastructure (Redis, RQ, Docker Compose, CI).
+Phase B adds the upload page and the transcoding pipeline: uploads are checked
+with ffprobe, then a background worker builds an HLS ladder (360p, 720p and
+1080p, skipping rungs above the source), a poster, and a scrub-preview sprite
+with a WebVTT index. Failed jobs keep the source and can be retried. Playback,
 signed links, embeds and the API are planned, not built. The home page still
 shows the scaffold's demo item list until the landing page lands in a later
-phase.
+phase. The approved design for the coming pages is in `DESIGN.md`.
 
 ## Stack
 
@@ -22,8 +25,8 @@ phase.
 
 ## Local setup with uv
 
-ffmpeg and ffprobe are needed by the transcoding worker. They are not needed
-yet for the current test suite.
+ffmpeg and ffprobe are needed by the transcoding worker and by the test suite,
+which generates its video fixtures with ffmpeg at test time.
 
 ```bash
 # 1. Sync dependencies

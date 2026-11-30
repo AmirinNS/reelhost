@@ -8,6 +8,7 @@
             <ul class="navbar-nav ms-auto">
                 <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
                 {% if current_user.is_authenticated %}
+                <li class="nav-item"><a class="nav-link" href="{{ url_for('upload') }}">Upload</a></li>
                 <li class="nav-item"><span class="navbar-text me-3">{{ current_user.email }}</span></li>
                 <li class="nav-item"><a class="nav-link" href="{{ url_for('logout') }}">Log out</a></li>
                 {% else %}
