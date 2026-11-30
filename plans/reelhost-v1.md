@@ -66,6 +66,19 @@ Every media setting below comes from a public specification or the FFmpeg docume
 7. Share dialog: owner creates a signed link with an expiry (1 hour, 1 day, 7 days) and copies it.
 → Verify: in a real browser, play each rung, switch quality, seek with scrub preview; a private video plays from a signed link in a private window and stops working after expiry; a tampered token gets 403.
 
+### Phase C2: Demo mode and closed sign-up
+
+Goal: a recruiter can try the real upload pipeline with a shared demo login, without being able to fill the server's disk, and sign-up can be closed in the app itself (not only at Cloudflare).
+
+1. `sources/config.py`: `REGISTRATION_OPEN` (default `true`; production sets `false`), `DEMO_MAX_VIDEOS` (default 3), `DEMO_MAX_UPLOAD_MB` (default 20), `DEMO_MAX_SECONDS` (default 60). Add them to `.env.example`.
+2. Test first in `tests/test_registration.py`: with `REGISTRATION_OPEN=false`, `GET /register` and `POST /register` return 404 and no user is created; the login page hides the "Create account" link. With `true`, today's behaviour is unchanged.
+3. Users get an `is_demo` boolean (default false). `scripts/create_demo_user.py --email <e>` creates or updates the demo account, reads the password from a prompt (never from arguments or files), and sets `is_demo: true`.
+4. Test first in `tests/test_demo_limits.py`: a demo user is refused with a plain message when they already have `DEMO_MAX_VIDEOS` videos, when the file is over `DEMO_MAX_UPLOAD_MB`, and when the probed duration is over `DEMO_MAX_SECONDS` (the file and document are removed). Demo users cannot open the API keys pages (Phase D adds them; refuse with 403 there). Non-demo users keep the normal limits.
+5. `modules/videos.py` and the upload route: apply the demo limits; the size check runs while streaming, the duration check right after `probe`.
+6. `scripts/reset_demo.py`: deletes every video owned by demo users (documents and `MEDIA_ROOT/<id>/`), prints how many were removed, and exits 0 when there is nothing to do. Test it in `tests/test_reset_demo.py`. It never touches non-demo users' videos.
+7. UI: when a demo user is logged in, a slim banner under the navbar says "Demo account: up to 3 videos, 20 MB and 60 seconds each. Uploads are cleared every night." Styled per `DESIGN.md`.
+→ Verify: `uv run pytest` passes; on the real stack, log in as a demo user, upload a 10 s clip to `ready`, see the 4th upload, a 30 MB file and a 90 s clip refused with plain messages, run `scripts/reset_demo.py` and see only the demo uploads removed; with `REGISTRATION_OPEN=false`, `/register` returns 404.
+
 ### Phase D: Embeds and the e-learning API
 
 1. `GET /embed/<id>`: minimal player page for iframes. Per-video `embed_domains` list; the response sets `Content-Security-Policy: frame-ancestors <domains>` (or `'none'` when empty) and still needs a token for private videos.
@@ -139,4 +152,6 @@ Each phase is a separate commit on a new repo. Revert the phase commit. Media li
 | Scrub thumbnails | One sprite plus `#xywh` VTT | One JPEG per frame | One request instead of hundreds |
 | Access control | HMAC-signed expiring token, propagated by rewriting playlists | Session only, signed per-segment URLs pre-written to disk | Works for embeds and the API without cookies; playlists on disk stay token-free |
 | Embed restriction | CSP `frame-ancestors` per video | Referer checks | Enforced by the browser and not trivially spoofed |
+| Recruiter access | Shared demo login with tight limits and a nightly reset, plus public demo videos | Open sign-up, no demo, video-only README | Owner decision 2026-11-30: recruiters can try the real pipeline without risk to the home server's disk and CPU |
+| Closing sign-up | `REGISTRATION_OPEN` setting in the app, plus a Cloudflare WAF rule in production | WAF only, Cloudflare Access | Defence in depth; Access is not set up on the account |
 | Tests against Mongo | Real local Mongo test DB | mongomock | Same as tradebook; catches real query behaviour |
