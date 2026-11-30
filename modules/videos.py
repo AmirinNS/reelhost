@@ -15,6 +15,13 @@ from sources.functions import utcnow
 # retried without uploading again.
 DEFAULT_PRIVACY = "private"
 
+# Who may watch: private (owner and signed links), unlisted (anyone with the
+# page address, which mints a token per view), public (also listed openly).
+PRIVACY_LEVELS = ("private", "unlisted", "public")
+
+# Sort choices for the library page.
+SORTS = ("newest", "views", "title")
+
 # Read size while streaming an upload to disk.
 CHUNK_BYTES = 1024 * 1024
 
@@ -79,11 +86,22 @@ def set_status(db, video_id, status, **fields):
     return get_video(db, video_id)
 
 
-def list_videos(db, owner_id):
-    """The owner's videos, newest first. `_id` breaks ties between uploads that
-    land in the same millisecond."""
+def list_videos(db, owner_id, sort="newest"):
+    """The owner's videos: newest first, most viewed, or by title.
+
+    "newest" is sorted in MongoDB so `_id` breaks ties between uploads that
+    land in the same millisecond. The other two sort in Python from a
+    newest-first list, so a stable sort keeps that order inside each group.
+    """
     query = {"owner_id": _object_id(owner_id)}
-    return list(db.videos.find(query).sort([("created_at", -1), ("_id", -1)]))
+    if sort == "newest":
+        return list(db.videos.find(query).sort([("created_at", -1), ("_id", -1)]))
+    found = list(db.videos.find(query).sort([("created_at", -1), ("_id", -1)]))
+    if sort == "views":
+        found.sort(key=lambda v: v.get("views", 0), reverse=True)
+    elif sort == "title":
+        found.sort(key=lambda v: v.get("title", "").lower())
+    return found
 
 
 def get_video(db, video_id):
@@ -98,6 +116,20 @@ def is_owner(video, user_id):
     """True when the document belongs to this user. Ids compare as strings so
     a session id (a string) matches a stored ObjectId."""
     return str(video.get("owner_id")) == str(user_id)
+
+
+def set_privacy(db, video_id, privacy):
+    """Change who may watch. Returns the updated document, or None when the
+    privacy level is not one reelhost knows."""
+    if privacy not in PRIVACY_LEVELS:
+        return None
+    db.videos.update_one({"_id": _object_id(video_id)}, {"$set": {"privacy": privacy}})
+    return get_video(db, video_id)
+
+
+def record_view(db, video_id):
+    """Count one watch-page view."""
+    db.videos.update_one({"_id": _object_id(video_id)}, {"$inc": {"views": 1}})
 
 
 def delete_video(db, video_id):

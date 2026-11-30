@@ -1,21 +1,94 @@
-<nav class="navbar navbar-expand-lg bg-body-tertiary border-bottom">
-    <div class="container">
-        <a class="navbar-brand fw-semibold" href="/">reelhost</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="nav">
-            <ul class="navbar-nav ms-auto">
-                <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
-                {% if current_user.is_authenticated %}
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('upload') }}">Upload</a></li>
-                <li class="nav-item"><span class="navbar-text me-3">{{ current_user.email }}</span></li>
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('logout') }}">Log out</a></li>
-                {% else %}
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('login') }}">Log in</a></li>
-                <li class="nav-item"><a class="nav-link" href="{{ url_for('register') }}">Register</a></li>
-                {% endif %}
-            </ul>
+<nav class="rh-nav" aria-label="Main">
+    <div class="rh-shell rh-nav-inner">
+        <a class="rh-brand" href="{{ url_for('index') }}">reel<i>host</i></a>
+        <div class="rh-nav-links">
+            <a class="rh-nav-link{% if request.endpoint == 'library' %} rh-on{% endif %}" href="{{ url_for('library') }}">Library</a>
+            <a class="rh-nav-link{% if request.endpoint == 'upload' %} rh-on{% endif %}" href="{{ url_for('upload') }}">Uploads</a>
+        </div>
+        <div class="rh-nav-right">
+            {% if current_user.is_authenticated %}
+            <button class="btn btn-rh" type="button" data-bs-toggle="modal" data-bs-target="#quick-upload">+ Upload</button>
+            <div class="dropdown">
+                <button class="rh-avatar" type="button" id="account-menu" data-bs-toggle="dropdown"
+                        aria-expanded="false" aria-label="Account menu">
+                    {{ current_user.email[:1] | upper }}
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="account-menu">
+                    <li><span class="dropdown-item-text small text-muted-rh text-truncate">{{ current_user.email }}</span></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="{{ url_for('upload') }}">Uploads</a></li>
+                    <li><a class="dropdown-item" href="{{ url_for('library') }}">Library</a></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="{{ url_for('logout') }}">Log out</a></li>
+                </ul>
+            </div>
+            {% else %}
+            <a class="btn btn-ghost" href="{{ url_for('login') }}">Log in</a>
+            <a class="btn btn-rh" href="{{ url_for('register') }}">Register</a>
+            {% endif %}
         </div>
     </div>
 </nav>
+
+{% if current_user.is_authenticated %}
+<div class="modal fade" id="quick-upload" tabindex="-1" aria-labelledby="quick-upload-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="quick-upload-title">Upload a video</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body" id="quick-pick">
+                <label class="label-sm" for="quick-title">Title</label>
+                <input class="form-control mb-3" id="quick-title" name="title" maxlength="200"
+                       placeholder="Optional, defaults to the file name">
+                <div class="drop" id="quick-drop" data-upload-url="{{ url_for('upload') }}">
+                    <div class="big">Drop one video</div>
+                    <p class="text-muted-rh mb-3">MP4, MOV, MKV or WebM · up to {{ max_upload_mb }} MB</p>
+                    <button class="btn btn-rh" type="button" id="quick-choose">Choose file</button>
+                </div>
+                <input type="file" id="quick-file" accept="video/*" class="d-none">
+                <p class="text-muted-rh mt-3 mb-0" style="font-size:13px">
+                    Several files? Use the <a href="{{ url_for('upload') }}">Uploads page</a>.
+                </p>
+            </div>
+
+            <div class="modal-body" id="quick-progress" hidden>
+                <div class="d-flex justify-content-between tnum" style="font-size:13px">
+                    <b id="quick-filename">clip.mp4</b>
+                    <span class="text-muted-rh" id="quick-status">Uploading 0%</span>
+                </div>
+                <div class="pbar2 mt-2"><i id="quick-bar"></i></div>
+                <p class="text-muted-rh mt-3 mb-0" style="font-size:13px">
+                    Keep this open until the upload finishes. Transcoding then runs in the background, and you can close this.
+                </p>
+            </div>
+
+            <div class="modal-body" id="quick-error" hidden>
+                <div class="alert alert-danger mb-0" id="quick-error-text" role="alert"></div>
+            </div>
+
+            <div class="modal-body" id="quick-done" hidden>
+                <p class="mb-2"><span class="st st-queued">Queued</span></p>
+                <p class="text-muted-rh mb-0" style="font-size:13px">
+                    The upload is saved and queued for transcoding. You can close this.
+                </p>
+            </div>
+
+            <div class="modal-footer" id="quick-foot">
+                <button class="btn btn-ghost" type="button" data-bs-dismiss="modal">Cancel</button>
+            </div>
+            <div class="modal-footer" id="quick-confirm" hidden>
+                <span class="me-auto" style="font-size:13px">Stop this upload? The file is not saved.</span>
+                <button class="btn btn-ghost" type="button" id="quick-keep">Keep uploading</button>
+                <button class="btn btn-bad" type="button" id="quick-stop">Stop upload</button>
+            </div>
+            <div class="modal-footer" id="quick-open" hidden>
+                <button class="btn btn-ghost" type="button" data-bs-dismiss="modal">Done</button>
+                <a class="btn btn-rh" id="quick-open-link" href="{{ url_for('upload') }}">Open video</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}

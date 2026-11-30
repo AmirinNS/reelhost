@@ -5,15 +5,17 @@ into multi-quality HLS with a poster and scrub thumbnails, and the owner shares
 it through expiring signed links or an embed on allowed sites. A later
 e-learning repo uses reelhost as its video backend through a small JSON API.
 
-Phases A and B of the plan are built. Phase A covers the Flask baseline, email
+Phases A to C of the plan are built. Phase A covers the Flask baseline, email
 and password accounts, and the infrastructure (Redis, RQ, Docker Compose, CI).
-Phase B adds the upload page and the transcoding pipeline: uploads are checked
-with ffprobe, then a background worker builds an HLS ladder (360p, 720p and
-1080p, skipping rungs above the source), a poster, and a scrub-preview sprite
-with a WebVTT index. Failed jobs keep the source and can be retried. Playback,
-signed links, embeds and the API are planned, not built. The home page still
-shows the scaffold's demo item list until the landing page lands in a later
-phase. The approved design for the coming pages is in `DESIGN.md`.
+Phase B adds the upload pipeline: uploads are checked with ffprobe, then a
+background worker builds an HLS ladder (360p, 720p and 1080p, skipping rungs
+above the source), a poster, and a scrub-preview sprite with a WebVTT index.
+Failed jobs keep the source and can be retried. Phase C adds playback and
+sharing: a video library with grid and list views, a watch page with an hls.js
+player (quality menu, scrub previews, keyboard controls), private, unlisted and
+public videos, and expiring HMAC-signed links that travel into every playlist
+and thumbnail URL. Demo mode, embeds, the API and the public showcase are
+planned, not built. The design system is in `DESIGN.md`.
 
 ## Stack
 

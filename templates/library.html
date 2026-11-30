@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, poster %}
+{% block title %}Library · {{ site_name }}{% endblock %}
+{% block meta_description %}Your videos on {{ site_name }}: status, length, privacy and who can watch.{% endblock %}
+{% block content %}
+<div class="lib-head">
+    <h1>Library</h1>
+    <span class="count tnum">{{ videos | length }} video{{ "" if videos | length == 1 else "s" }}</span>
+    <div class="tools">
+        <form method="get" action="{{ url_for('library') }}" class="d-flex align-items-center gap-2">
+            <label class="visually-hidden" for="sort">Sort</label>
+            <select class="form-select form-select-sm w-auto" id="sort" name="sort">
+                <option value="newest"{% if sort == "newest" %} selected{% endif %}>Newest first</option>
+                <option value="views"{% if sort == "views" %} selected{% endif %}>Most viewed</option>
+                <option value="title"{% if sort == "title" %} selected{% endif %}>Title A to Z</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" type="submit">Sort</button>
+        </form>
+        <div class="seg" role="group" aria-label="View">
+            <button type="button" class="rh-on" id="view-grid" data-view="grid" aria-pressed="true">Grid</button>
+            <button type="button" id="view-list" data-view="list" aria-pressed="false">List</button>
+        </div>
+    </div>
+</div>
+
+{% if videos %}
+<div class="poster-grid" id="library-grid">
+    {% for video in videos %}
+    <article class="vcard">
+        <div class="poster">
+            {{ poster(video) }}
+            {% if video.status == "ready" %}
+            <span class="dur tnum">{{ video.duration | clock }}</span>
+            {% elif video.status == "processing" %}
+            <div class="over">
+                <div>Building the quality ladder.<div class="pbar"><i style="width:100%"></i></div></div>
+            </div>
+            {% elif video.status in ("queued", "uploaded") %}
+            <div class="over"><div>Waiting for the worker</div></div>
+            {% else %}
+            <div class="over">
+                <div class="reason">{{ video.error or "Transcoding failed." }}</div>
+                <form method="post" action="{{ url_for('retry_video', video_id=video._id) }}" class="mt-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ request.path }}">
+                    <button class="btn btn-sm btn-rh" type="submit">Retry</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+        <h3><a href="{{ url_for('watch', video_id=video._id) }}">{{ video.title }}</a></h3>
+        <div class="meta tnum">
+            {{ pill(video.status) }}
+            <span class="priv">{{ video.privacy | capitalize }}</span>
+            {% if video.status == "ready" %}
+            <span>{{ "{:,}".format(video.views or 0) }} views</span>
+            {% endif %}
+            <button class="btn btn-sm btn-ghost ms-auto" type="button"
+                    data-delete data-delete-title="{{ video.title }}"
+                    data-delete-url="{{ url_for('delete_video', video_id=video._id) }}">Delete</button>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+
+<div id="library-list" hidden>
+    <div class="table-wrap">
+        <table class="lib-table tnum">
+            <thead>
+                <tr>
+                    <th class="col-opt"><span class="visually-hidden">Poster</span></th>
+                    <th>Title</th>
+                    <th>Status</th>
+                    <th class="col-opt">Length</th>
+                    <th class="col-opt">Privacy</th>
+                    <th class="col-opt">Views</th>
+                    <th><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for video in videos %}
+                <tr>
+                    <td class="col-opt"><div class="th-img">{{ poster(video) }}</div></td>
+                    <td>
+                        <a href="{{ url_for('watch', video_id=video._id) }}">{{ video.title }}</a>
+                        {% if video.status == "failed" %}
+                        <div class="text-muted-rh" style="font-size:13px">{{ video.error }}</div>
+                        {% endif %}
+                    </td>
+                    <td>{{ pill(video.status) }}</td>
+                    <td class="col-opt">{% if video.status == "ready" %}{{ video.duration | clock }}{% else %}n/a{% endif %}</td>
+                    <td class="col-opt">{{ video.privacy | capitalize }}</td>
+                    <td class="col-opt">{% if video.status == "ready" %}{{ "{:,}".format(video.views or 0) }}{% else %}n/a{% endif %}</td>
+                    <td>
+                        <div class="d-flex gap-2 justify-content-end">
+                            {% if video.status in ("failed", "ready") %}
+                            <form method="post" action="{{ url_for('retry_video', video_id=video._id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="next" value="{{ request.path }}">
+                                <button class="btn btn-sm btn-ghost" type="submit">Retry</button>
+                            </form>
+                            {% endif %}
+                            <button class="btn btn-sm btn-ghost" type="button"
+                                    data-delete data-delete-title="{{ video.title }}"
+                                    data-delete-url="{{ url_for('delete_video', video_id=video._id) }}">Delete</button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="empty">
+    <h2>No videos yet</h2>
+    <p class="text-muted-rh mb-4">Upload a video and reelhost builds the quality ladder, a poster and scrub previews.</p>
+    <button class="btn btn-rh" type="button" data-bs-toggle="modal" data-bs-target="#quick-upload">Upload your first video</button>
+</div>
+{% endif %}
+
+{% include "_delete_modal.html" %}
+{% endblock %}

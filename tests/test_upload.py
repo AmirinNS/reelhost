@@ -2,23 +2,13 @@
 
 import shutil
 
-import fakeredis
 import pytest
 import redis
-from rq import Queue
 
 import reelhost
 from modules import videos
 
 CLIP_SIZE = "640x480"
-
-
-@pytest.fixture
-def sync_queue(monkeypatch):
-    """Run jobs inline instead of handing them to a worker."""
-    queue = Queue(is_async=False, connection=fakeredis.FakeStrictRedis())
-    monkeypatch.setattr(reelhost, "queue", queue)
-    return queue
 
 
 def _upload(client, path, title="Clip"):
@@ -33,16 +23,17 @@ def test_upload_requires_login(client):
     assert "/login" in response.headers["Location"]
 
 
-def test_upload_page_lists_the_owners_videos_with_retry_and_delete(
+def test_upload_page_lists_the_owners_videos_with_actions(
     logged_in_client, db, make_clip, sync_queue
 ):
     _upload(logged_in_client, make_clip(duration=2, size=CLIP_SIZE))
 
     page = logged_in_client.get("/upload")
     assert page.status_code == 200
-    assert b"Retry" in page.data
+    assert b"Ready" in page.data    # the status pill spells the status out
+    assert b"Open" in page.data     # a link to the watch page
     assert b"Delete" in page.data
-    assert b"ready" in page.data
+    assert b"0:02" in page.data    # the duration, from the probe
 
 
 def test_upload_reaches_ready(logged_in_client, db, make_clip, sync_queue):

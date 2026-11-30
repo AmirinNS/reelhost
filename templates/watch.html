@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pill, poster %}
+{% block theme %}dark{% endblock %}
+{% block body_class %}rh-dark{% endblock %}
+{% block main_class %}watch-page{% endblock %}
+{% block title %}{{ video.title }} · {{ site_name }}{% endblock %}
+{% block meta_robots %}noindex,nofollow{% endblock %}
+{% block meta_description %}Watch “{{ video.title }}” on {{ site_name }}.{% endblock %}
+{% block content %}
+<div class="watch-stage">
+    <div class="rh-shell">
+        {% if ready %}
+        <div class="rh-player" id="player"
+             style="--rh-ar: {{ '%.4f' | format((video.width or 16) / (video.height or 9)) }}"
+             data-manifest="{{ manifest_url }}" data-sprite="{{ sprite_url }}"
+             data-vtt="{{ vtt_url }}">
+            <video id="video" playsinline preload="metadata" poster="{{ poster_url }}"></video>
+            <button class="bigplay" type="button" id="bigplay" aria-label="Play"></button>
+            <div class="rh-ctl" id="controls" hidden>
+                <div class="rh-scrub" id="scrub" role="slider" aria-label="Seek" tabindex="0"
+                     aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="">
+                    <div class="buf" id="buffered"></div>
+                    <div class="pos" id="position"></div>
+                    <div class="knob" id="knob"></div>
+                    <div class="preview">
+                        <div class="pi" id="preview-tile" role="presentation"></div>
+                        <span id="preview-time" class="tnum">0:00</span>
+                    </div>
+                </div>
+                <div class="row1 tnum">
+                    <button type="button" id="play" aria-label="Play">&#9654;</button>
+                    <button type="button" id="mute" aria-label="Mute">&#128264;</button>
+                    <span id="time">0:00 / 0:00</span>
+                    <div class="q">
+                        <button type="button" id="quality" aria-haspopup="true" aria-expanded="false">Auto</button>
+                        <div class="rh-qmenu" id="quality-menu" role="menu" aria-label="Quality"></div>
+                    </div>
+                    <button type="button" id="fullscreen" aria-label="Fullscreen">&#9974;</button>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="rh-player" style="--rh-ar: 1.7778">
+            <div class="notready">
+                <div>
+                    <p class="mb-2">{{ pill(video.status) }}</p>
+                    {% if video.status == "failed" %}
+                    <p class="text-muted-rh mb-3" style="font-size:14px">{{ video.error }} The original upload is kept.</p>
+                    {% if is_owner %}
+                    <form method="post" action="{{ url_for('retry_video', video_id=video._id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="next" value="{{ request.full_path }}">
+                        <button class="btn btn-rh" type="submit">Retry transcoding</button>
+                    </form>
+                    {% endif %}
+                    {% else %}
+                    <p class="text-muted-rh" style="font-size:14px">
+                        {% if video.status == "processing" %}Building the quality ladder.{% else %}Waiting for the worker.{% endif %}
+                        This page shows the player once it is ready.
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="rh-shell watch-body">
+    <div class="row gy-4 gx-0">
+        <div class="col-lg-8">
+            <h1>{{ video.title }}</h1>
+            <div class="meta tnum">
+                {{ pill(video.status) }}
+                <span data-privacy-label>{{ video.privacy | capitalize }}</span>
+                {% if ready %}
+                <span>{{ video.duration | clock }}</span>
+                <span>{{ video.rungs | join(" · ") }}</span>
+                {% endif %}
+                <span>{{ "{:,}".format(video.views or 0) }} views</span>
+                <span>{{ video.created_at | viewdate }}</span>
+            </div>
+            {% if is_owner %}
+            <div class="d-flex gap-2 mt-3 flex-wrap">
+                <button class="btn btn-rh" type="button" id="btn-share"
+                        data-bs-toggle="modal" data-bs-target="#share-modal" data-tab="link"
+                        {% if not ready %}disabled{% endif %}>Share link</button>
+                <button class="btn btn-ghost" type="button" id="btn-embed" disabled
+                        aria-disabled="true" title="Embeds arrive in a later update">Embed</button>
+                <button class="btn btn-ghost" type="button"
+                        data-delete data-delete-title="{{ video.title }}"
+                        data-delete-url="{{ url_for('delete_video', video_id=video._id) }}">Delete</button>
+            </div>
+            {% if not ready %}
+            <p class="text-muted-rh mt-2 mb-0" style="font-size:13px">
+                Sharing and embeds open once the video is ready.
+            </p>
+            {% endif %}
+            {% endif %}
+        </div>
+        {% if is_owner and rail %}
+        <aside class="col-lg-4 rail">
+            <h2>In this library</h2>
+            {% for item in rail %}
+            <a href="{{ url_for('watch', video_id=item._id) }}">
+                <div class="ri">{{ poster(item) }}</div>
+                <div>
+                    <b>{{ item.title }}</b>
+                    {{ pill(item.status) }}
+                    {% if item.status == "ready" %}<small class="text-muted-rh tnum">{{ item.duration | clock }}</small>{% endif %}
+                </div>
+            </a>
+            {% endfor %}
+        </aside>
+        {% endif %}
+    </div>
+</div>
+
+{% if is_owner %}
+{% include "_delete_modal.html" %}
+{% endif %}
+
+{% if is_owner %}
+<div class="modal fade" id="share-modal" tabindex="-1" aria-labelledby="share-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="share-modal-title">Share &ldquo;{{ video.title }}&rdquo;</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <ul class="nav nav-tabs mb-4" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active" id="tab-link" type="button" role="tab"
+                                data-bs-toggle="tab" data-bs-target="#pane-link"
+                                aria-controls="pane-link" aria-selected="true">Link</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link disabled" id="tab-embed" type="button" role="tab"
+                                aria-disabled="true" aria-selected="false"
+                                title="Embeds arrive in a later update">Embed</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" id="tab-privacy" type="button" role="tab"
+                                data-bs-toggle="tab" data-bs-target="#pane-privacy"
+                                aria-controls="pane-privacy" aria-selected="false">Privacy</button>
+                    </li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="pane-link" role="tabpanel" aria-labelledby="tab-link">
+                        <span class="label-sm" id="expiry-label">Link expires in</span>
+                        <div class="seg mb-3" role="group" aria-labelledby="expiry-label" id="expiry-choice">
+                            {% for seconds, label, ends, url in link_choices %}
+                            <button type="button" data-url="{{ url }}" data-until="{{ ends | moment }}"
+                                    aria-pressed="{{ 'true' if seconds == default_link_seconds else 'false' }}"
+                                    {% if seconds == default_link_seconds %}class="rh-on"{% endif %}>{{ label }}</button>
+                            {% endfor %}
+                        </div>
+                        <div class="copyrow">
+                            <code id="share-link"></code>
+                            <button class="btn btn-rh" type="button" id="copy-link">Copy</button>
+                        </div>
+                        <p class="text-muted-rh mt-2 mb-0" style="font-size:13px">
+                            Anyone with this link can watch until <span class="tnum" id="share-until"></span>.
+                            Making a new link does not cancel older ones.
+                        </p>
+                    </div>
+                    <div class="tab-pane fade" id="pane-privacy" role="tabpanel" aria-labelledby="tab-privacy">
+                        <form method="post" action="{{ url_for('set_video_privacy', video_id=video._id) }}" id="privacy-form">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="radio" name="privacy" id="pv-private" value="private"
+                                       {% if video.privacy == "private" %}checked{% endif %}>
+                                <label class="form-check-label" for="pv-private">
+                                    <b>Private</b><br>
+                                    <span class="text-muted-rh" style="font-size:13px">Only you, and people with a signed link.</span>
+                                </label>
+                            </div>
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="radio" name="privacy" id="pv-unlisted" value="unlisted"
+                                       {% if video.privacy == "unlisted" %}checked{% endif %}>
+                                <label class="form-check-label" for="pv-unlisted">
+                                    <b>Unlisted</b><br>
+                                    <span class="text-muted-rh" style="font-size:13px">Anyone with the page address. Not listed anywhere.</span>
+                                </label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="privacy" id="pv-public" value="public"
+                                       {% if video.privacy == "public" %}checked{% endif %}>
+                                <label class="form-check-label" for="pv-public">
+                                    <b>Public</b><br>
+                                    <span class="text-muted-rh" style="font-size:13px">Anyone can watch, and it is listed on your public channel page.</span>
+                                </label>
+                            </div>
+                        </form>
+                        <p class="mt-3 mb-0" id="privacy-status" role="status" aria-live="polite"
+                           style="font-size:13px;color:var(--rh-ok)"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+<script src="{{ url_for('static', filename='js/player.js') }}"></script>
+{% endblock %}

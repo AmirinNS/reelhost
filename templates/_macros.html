@@ -1,0 +1,14 @@
+{# Status pills and poster thumbnails, shared by the library, the Uploads page
+   and the watch page. A pill always carries a dot and a word, so colour is
+   never the only signal. #}
+{% macro pill(status) %}
+{%- set labels = {'ready': 'Ready', 'processing': 'Processing', 'queued': 'Queued', 'uploaded': 'Uploaded', 'failed': 'Failed'} -%}
+{%- set classes = {'ready': 'st-ready', 'processing': 'st-proc', 'queued': 'st-queued', 'uploaded': 'st-uploaded', 'failed': 'st-failed'} -%}
+<span class="st {{ classes.get(status, 'st-uploaded') }}">{{ labels.get(status, 'Uploaded') }}</span>
+{%- endmacro %}
+
+{% macro poster(video) %}
+{%- if video.status == 'ready' -%}
+<img src="{{ url_for('serve_media', video_id=video._id, filename='poster.jpg') }}" alt="" loading="lazy">
+{%- endif -%}
+{% endmacro %}

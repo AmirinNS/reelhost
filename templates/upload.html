@@ -1,59 +1,64 @@
 {% extends "base.html" %}
-{% block title %}Upload · {{ site_name }}{% endblock %}
-{% block meta_description %}Upload a video and turn it into multi-quality HLS with a poster and scrub previews.{% endblock %}
+{% from "_macros.html" import pill, poster %}
+{% block title %}Uploads · {{ site_name }}{% endblock %}
+{% block meta_description %}Upload videos and follow each one through transcoding.{% endblock %}
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-lg-9">
-        <h1 class="h4 mb-3">Upload a video</h1>
-
-        <form method="post" enctype="multipart/form-data" class="card card-body shadow-sm">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="mb-3">
-                <label class="form-label" for="title">Title</label>
-                <input class="form-control" id="title" name="title" maxlength="200"
-                       placeholder="Optional, defaults to the file name">
-            </div>
-            <div class="mb-3">
-                <label class="form-label" for="file">Video file</label>
-                <input class="form-control" type="file" id="file" name="file" accept="video/*" required>
-                <div class="form-text">Up to {{ max_upload_mb }} MB. Anything ffmpeg reads.</div>
-            </div>
-            <div>
-                <button class="btn btn-primary" type="submit">Upload</button>
-            </div>
-        </form>
-
-        {% if videos %}
-        <h2 class="h5 mt-4">Your videos</h2>
-        <div class="list-group">
-            {% for video in videos %}
-            <div class="list-group-item d-flex flex-wrap gap-2 justify-content-between align-items-center">
-                <div>
-                    <div class="fw-semibold">{{ video.title }}</div>
-                    <div class="small text-body-secondary">
-                        {{ video.source_name }} · {{ video.status }}
-                        {% if video.error %}<span class="text-danger">{{ video.error }}</span>{% endif %}
-                    </div>
-                </div>
-                <div class="d-flex gap-2">
-                    {% if video.status in ("failed", "ready") %}
-                    <form method="post" action="{{ url_for('retry_video', video_id=video._id) }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button class="btn btn-sm btn-outline-primary" type="submit">Retry</button>
-                    </form>
-                    {% endif %}
-                    <form method="post" action="{{ url_for('delete_video', video_id=video._id) }}"
-                          onsubmit="return confirm('Delete this video and its files?');">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
-                    </form>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-        {% else %}
-        <p class="text-body-secondary mt-4">No uploads yet.</p>
-        {% endif %}
-    </div>
+<div class="lib-head">
+    <h1>Upload videos</h1>
+    <span class="count">Several files at once. Each one is processed in turn.</span>
 </div>
+
+<div class="drop" id="drop-zone" data-upload-url="{{ url_for('upload') }}">
+    <div class="big">Drop video files here</div>
+    <p class="text-muted-rh mb-3">MP4, MOV, MKV or WebM · up to {{ max_upload_mb }} MB each</p>
+    <button class="btn btn-rh" type="button" id="choose-files">Choose files</button>
+    <input type="file" id="file-input" accept="video/*" multiple class="d-none">
+</div>
+
+<div class="uplist" id="upload-rows">
+    {% for video in videos %}
+    <div class="uprow">
+        <div>
+            <b>{{ video.source_name }}</b>
+            <small class="tnum">
+                {% if video.status == "ready" %}
+                Ready · {{ video.duration | clock }} · {{ video.rungs | length }} qualities
+                {% elif video.status == "failed" %}
+                {{ video.error }}
+                {% elif video.status == "processing" %}
+                Building the quality ladder
+                {% else %}
+                Waiting for the worker
+                {% endif %}
+            </small>
+        </div>
+        <div class="pbar2">
+            <i class="{% if video.status == 'ready' %}done{% elif video.status == 'failed' %}bad{% endif %}"
+               style="width:{% if video.status == 'ready' %}100%{% elif video.status == 'failed' %}100%{% else %}0{% endif %}"></i>
+        </div>
+        <div class="d-flex gap-2 align-items-center justify-content-end">
+            {{ pill(video.status) }}
+            {% if video.status == "ready" %}
+            <a class="btn btn-sm btn-ghost" href="{{ url_for('watch', video_id=video._id) }}">Open</a>
+            {% elif video.status == "failed" %}
+            <form method="post" action="{{ url_for('retry_video', video_id=video._id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.path }}">
+                <button class="btn btn-sm btn-ghost" type="submit">Retry</button>
+            </form>
+            {% endif %}
+            <button class="btn btn-sm btn-ghost" type="button"
+                    data-delete data-delete-title="{{ video.title }}"
+                    data-delete-url="{{ url_for('delete_video', video_id=video._id) }}">Delete</button>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% if not videos %}
+<p class="text-muted-rh mt-3 mb-0" style="font-size:13px" id="uploads-empty">
+    No uploads yet. Pick a file above, or use <a href="{{ url_for('library') }}">your library</a> to watch what is ready.
+</p>
+{% endif %}
+
+{% include "_delete_modal.html" %}
 {% endblock %}

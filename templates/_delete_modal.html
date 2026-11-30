@@ -1,0 +1,27 @@
+{# One delete confirmation for the library and the watch page. The button that
+   opens it carries the video title and the delete URL. #}
+<div class="modal fade" id="delete-modal" tabindex="-1" aria-labelledby="delete-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="delete-modal-title">Delete this video?</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p class="fw-semibold mb-2" id="delete-modal-name"></p>
+                <p class="text-muted-rh mb-0" style="font-size:13px">
+                    Every quality, the thumbnails and the signed links are removed, and embeds stop playing.
+                    This cannot be undone.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-ghost" data-bs-dismiss="modal">Keep it</button>
+                <form method="post" id="delete-modal-form" action="">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ request.path }}">
+                    <button class="btn btn-bad" type="submit">Delete video</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
