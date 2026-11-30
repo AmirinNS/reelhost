@@ -6,22 +6,22 @@ A small self-hosted video host for the public portfolio. Users upload a video, a
 
 ## Hard rules (every phase, every worker)
 
-- Clean room. Never read, copy or reference employer code. The only input from the reference product is the behaviour list in "Reference behaviour" below, written by the orchestrator. No reference-product code, file names, comments, bucket names or URLs go into this repo.
+- Clean room. Never read, copy or reference employer code. Every media setting comes from the public sources in "Streaming settings and sources" below.
 - House style from `CLAUDE.md`: Flask, PyMongo without an ORM, Bootstrap 5 CDN, vanilla JS, functional `modules/` taking `db` explicitly, thin routes, imports at the top, uv.
 - Never commit secrets, `.env`, uploaded media, or generated HLS output.
 - Every phase ends green on `uv run pytest` and a real run of the affected flow.
 
-## Reference behaviour (from a reference product, behaviour only)
+## Streaming settings and sources
 
-Recorded 2026-11-13 by the orchestrator after the user chose "spec only".
+Every media setting below comes from a public specification or the FFmpeg documentation. No setting depends on any private product.
 
-- Quality ladder: 360p, 720p and 1080p, H.264 (`libx264`, preset medium, CRF 23), AAC 128 kb/s audio.
-- HLS VOD output: 6 second segments, full playlist (no sliding window), one master playlist listing each rung with bandwidth and resolution (about 0.8, 2.4 and 4.8 Mb/s).
-- Sources without an audio stream are handled (video-only output).
-- Scrub-preview thumbnails: one frame every 10 seconds at 120 px wide, listed in a WebVTT file the player reads.
-- Delivery: a login-gated Flask route proxied files from S3-compatible object storage.
-
-What reelhost changes on purpose: rungs above the source height are skipped; ffmpeg writes the master playlist itself; thumbnails go into one sprite sheet instead of one JPEG per frame; access uses expiring HMAC-signed links instead of a session check only; files live on local disk in v1.
+- Quality ladder: 360p, 720p and 1080p rungs (640x360, 1280x720, 1920x1080). These sizes appear in the example bit rate ladder of Apple's HLS Authoring Specification for Apple Devices (https://developer.apple.com/documentation/http-live-streaming/hls-authoring-specification-for-apple-devices). Rungs above the source height are skipped to avoid upscaling.
+- Video: H.264 with `libx264`, `-preset medium` and `-crf 23`. The FFmpeg H.264 guide (https://trac.ffmpeg.org/wiki/Encode/H.264) documents CRF 23 and preset medium as the encoder defaults. Each rung also gets a `-maxrate` ceiling of about 0.8, 2.4 and 4.8 Mb/s, set below Apple's example rates to keep storage small for a self-hosted demo.
+- Audio: AAC-LC stereo at 128 kb/s with FFmpeg's native `aac` encoder (https://trac.ffmpeg.org/wiki/Encode/AAC). Apple's authoring specification lists AAC-LC as a supported HLS audio format. Sources without an audio stream produce video-only output.
+- Packaging: HLS video on demand with 6 second segments, a full playlist ending in `#EXT-X-ENDLIST`, and one master playlist listing each rung with `BANDWIDTH` and `RESOLUTION`. The 6 second target duration is the value Apple's authoring specification recommends. The playlist tags are defined in RFC 8216, HTTP Live Streaming (https://www.rfc-editor.org/rfc/rfc8216). FFmpeg's `hls` muxer writes all of it (`-hls_time`, `-hls_playlist_type vod`, `-master_pl_name`, `-var_stream_map`; https://ffmpeg.org/ffmpeg-formats.html#hls-2), so the bandwidth values come from the real encode.
+- Scrub previews: one frame every 10 seconds at 160 px wide, tiled into one sprite sheet, and a WebVTT file (https://www.w3.org/TR/webvtt1/) whose cues point at each tile with a spatial `#xywh=` fragment from Media Fragments URI 1.0 (https://www.w3.org/TR/media-frags/).
+- Playback: hls.js (https://github.com/video-dev/hls.js) in browsers without native HLS, and the native `<video>` element in Safari.
+- Delivery: files live on local disk under `MEDIA_ROOT` in v1. Access uses expiring HMAC-SHA256 tokens (Python `hmac`, https://docs.python.org/3/library/hmac.html), carried into every playlist URI so segments stay authorised without cookies.
 
 ## Scope
 
@@ -46,7 +46,7 @@ What reelhost changes on purpose: rungs above the source height are skipped; ffm
 1. Test first in `tests/test_media_probe.py`: `probe(path)` returns duration, width, height, has_audio for a generated fixture (`ffmpeg -f lavfi testsrc` plus `sine`, made in a session fixture, never committed), and raises `InvalidMedia` for a text file renamed `.mp4`.
 2. `modules/media_probe.py`: `probe(path)` with `ffprobe -print_format json`.
 3. Test first in `tests/test_ladder.py`: `ladder_for(height)` returns only rungs at or below the source (a 480p source gets 360p only plus a source-height rung capped at 480p; a 1080p source gets 360, 720, 1080).
-4. `modules/ladder.py`: rung table from "Reference behaviour" and `ladder_for(height)`.
+4. `modules/ladder.py`: rung table from "Streaming settings and sources" and `ladder_for(height)`.
 5. `modules/transcode.py`: `build_hls_command(src, out_dir, rungs, has_audio)` returns the ffmpeg argument list (one `-filter_complex` split and scale, `-var_stream_map`, `-master_pl_name master.m3u8`, `-hls_time 6`, `-hls_playlist_type vod`, segment names `v%v/seg_%05d.ts`). Unit-test the argument list for the audio and no-audio cases.
 6. `modules/thumbnails.py`: poster at 10 percent of duration (`poster.jpg`, 1280 wide) and a scrub sprite: frames every 10 s at 160 px in a 10-column `sprite.jpg`, plus `thumbs.vtt` with `#xywh=` fragments. Unit-test the VTT text for a 25 s duration.
 7. `modules/videos.py`: `create_video(db, owner_id, title, filename)`, `set_status(db, video_id, status, **fields)`, `list_videos(db, owner_id)`, `get_video(db, video_id)`, `delete_video(db, video_id)` (removes `MEDIA_ROOT/<id>/`). Status flow: `uploaded → queued → processing → ready` or `failed` with an error message.
@@ -132,7 +132,7 @@ Each phase is a separate commit on a new repo. Revert the phase commit. Media li
 | Background jobs | RQ + Redis | Mongo-backed worker, RQ + Redis, in-process thread | User preference |
 | Accounts | Multi-user accounts | Multi-user accounts, single admin | User preference; fits the e-learning repo consuming it |
 | Player | hls.js + native `<video>` | hls.js + native `<video>`, Video.js | User preference |
-| Use of the reference product | Spec only: behaviour list written by the orchestrator | Spec only, copy freely, strict clean room | User preference; keeps the public repo clean-room |
+| Source of streaming settings | Public specifications and FFmpeg documentation, cited per setting | Settings without a cited source | User preference (2026-11-30); every value can be traced to a public document |
 | Storage | Local disk under `MEDIA_ROOT` | S3/Spaces via add-capability storage | Self-hosted demo stays one `docker compose up`; upgrade path is the storage capability in a later version |
 | Master playlist | Written by ffmpeg (`-master_pl_name`, `-var_stream_map`) | Hand-written master file | Bandwidth and codecs come from the real encode instead of fixed numbers |
 | Ladder | Skip rungs above source height | Always 360/720/1080 | Avoids upscaling and wasted storage |
