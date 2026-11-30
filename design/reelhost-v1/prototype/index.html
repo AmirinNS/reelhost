@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reelhost prototype</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* ---------- Tokens: light admin (A) ---------- */
+  :root {
+    --rh-font: 'Manrope', system-ui, sans-serif;
+    --rh-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --rh-canvas: #f6f6f4; --rh-surface: #ffffff; --rh-raised: #ffffff;
+    --rh-text: #16191d; --rh-muted: #5b636c; --rh-line: #e2e3e0;
+    --rh-accent: #c63f29; --rh-accent-bright: #e8553e; --rh-on-accent: #ffffff; --rh-accent-soft: #fde7e2;
+    --rh-control: #7d848b; --rh-bad-fill: #b42318; --rh-on-bad: #ffffff;
+    --rh-ok: #1d7a46; --rh-ok-soft: #dff3e7; --rh-warn: #9a5800; --rh-warn-soft: #fdefd9;
+    --rh-bad: #b42318; --rh-bad-soft: #fde4e1; --rh-idle: #5b636c; --rh-idle-soft: #eceeec;
+    --rh-r-sm: 6px; --rh-r: 8px; --rh-r-lg: 12px;
+    --rh-shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --rh-poster-shadow: 0 1px 2px rgba(16,24,40,.08);
+  }
+  /* Library and upload follow the system theme */
+  @media (prefers-color-scheme: dark) { :root:not([data-force="light"]) .rh-admin { color-scheme: dark; } }
+
+  /* ---------- Tokens: dark watch (B) ---------- */
+  .rh-dark {
+    --rh-canvas: #111316; --rh-surface: #1a1d22; --rh-raised: #23272e;
+    --rh-text: #eef0f3; --rh-muted: #9aa3ad; --rh-line: #2b3038;
+    --rh-accent: #ff6f52; --rh-accent-bright: #ff6f52; --rh-on-accent: #1a0a05; --rh-accent-soft: #3a1d16;
+    --rh-control: #6c737d; --rh-bad-fill: #ff8a7a; --rh-on-bad: #1a0a05;
+    --rh-ok: #6fd39a; --rh-ok-soft: #173426; --rh-warn: #f2b35b; --rh-warn-soft: #3a2a12;
+    --rh-bad: #ff8a7a; --rh-bad-soft: #3d1c18; --rh-idle: #9aa3ad; --rh-idle-soft: #262a31;
+    --rh-poster-shadow: 0 8px 20px rgba(0,0,0,.45);
+    color-scheme: dark;
+  }
+
+  /* ---------- Bootstrap mapped onto tokens ---------- */
+  body { font-family: var(--rh-font); background: var(--rh-canvas); color: var(--rh-text); font-size: 15px; }
+  .rh-screen { display: none; min-height: 100vh; background: var(--rh-canvas); color: var(--rh-text); }
+  .rh-screen.active { display: block; }
+  .btn { border-radius: var(--rh-r); font-weight: 600; font-size: 14px; padding: 8px 14px; min-height: 40px; }
+  .btn-rh { background: var(--rh-accent); color: var(--rh-on-accent); border: 1px solid var(--rh-accent); }
+  .btn-rh:hover, .btn-rh:focus { background: var(--rh-accent); color: var(--rh-on-accent); filter: brightness(.94); }
+  .btn-ghost { background: var(--rh-surface); color: var(--rh-text); border: 1px solid var(--rh-control); }
+  .btn-bad { background: var(--rh-bad-fill); color: var(--rh-on-bad); border: 1px solid var(--rh-bad-fill); }
+  .btn-bad:hover, .btn-bad:focus { background: var(--rh-bad-fill); color: var(--rh-on-bad); filter: brightness(.94); }
+  .btn:disabled, .btn.disabled { opacity: .5; cursor: not-allowed; }
+  .btn-ghost:hover { background: var(--rh-raised); color: var(--rh-text); border-color: var(--rh-muted); }
+  :where(button, a, input, select, textarea, [tabindex]):focus-visible, .form-control:focus, .form-select:focus, .form-check-input:focus { outline: 3px solid var(--rh-accent-bright); outline-offset: 2px; box-shadow: none; }
+  .form-control, .form-select { background-color: var(--rh-surface); color: var(--rh-text); border-color: var(--rh-control); border-radius: var(--rh-r); min-height: 40px; }
+  .form-check-input { background-color: var(--rh-surface); border-color: var(--rh-control); }
+  .form-check-input:checked { background-color: var(--rh-accent); border-color: var(--rh-accent); }
+  .text-muted-rh { color: var(--rh-muted) !important; }
+  .tnum { font-variant-numeric: tabular-nums; }
+  .mono { font-family: var(--rh-mono); font-size: 13px; }
+
+  /* Navbar */
+  .rh-nav { background: var(--rh-surface); border-bottom: 1px solid var(--rh-line); }
+  .rh-nav .container-xl { display: flex; align-items: center; gap: 24px; min-height: 60px; }
+  .rh-nav .links { display: flex; gap: 24px; }
+  .rh-brand { font-weight: 800; font-size: 18px; letter-spacing: -.01em; color: var(--rh-text); text-decoration: none; }
+  .rh-brand i { font-style: normal; color: var(--rh-accent); }
+  .rh-nav a.nav-l { color: var(--rh-muted); text-decoration: none; font-weight: 500; font-size: 14px; padding: 18px 0; border-bottom: 2px solid transparent; }
+  .rh-nav a.nav-l.on { color: var(--rh-text); border-bottom-color: var(--rh-accent); }
+  .rh-nav .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .rh-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--rh-idle-soft); display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--rh-muted); }
+
+  /* Status pills: always icon + word, never colour alone */
+  .st { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .st-ready { color: var(--rh-ok); background: var(--rh-ok-soft); }
+  .st-proc { color: var(--rh-warn); background: var(--rh-warn-soft); }
+  .st-proc::before { animation: pulse 1.2s ease-in-out infinite; }
+  .st-queued, .st-uploaded { color: var(--rh-idle); background: var(--rh-idle-soft); }
+  .st-failed { color: var(--rh-bad); background: var(--rh-bad-soft); }
+  @keyframes pulse { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .st-proc::before { animation: none; } }
+  .priv { font-size: 12px; color: var(--rh-muted); }
+
+  /* Library grid */
+  .lib-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 32px 0 20px; }
+  .lib-head h1 { font-size: 24px; font-weight: 800; margin: 0; letter-spacing: -.01em; }
+  .lib-head .count { color: var(--rh-muted); font-size: 14px; }
+  .lib-head .tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--rh-control); border-radius: var(--rh-r); background: var(--rh-surface); }
+  .seg button:first-child { border-radius: calc(var(--rh-r) - 1px) 0 0 calc(var(--rh-r) - 1px); }
+  .seg button:last-child { border-radius: 0 calc(var(--rh-r) - 1px) calc(var(--rh-r) - 1px) 0; }
+  .seg button { border: 0; background: transparent; color: var(--rh-muted); font-size: 13px; font-weight: 600; padding: 0 12px; min-height: 38px; }
+  .seg button.on { background: var(--rh-text); color: var(--rh-canvas); }
+  .poster-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px 20px; }
+  .vcard { text-decoration: none; color: inherit; display: block; }
+  .poster { position: relative; aspect-ratio: 16/9; border-radius: var(--rh-r); overflow: hidden; box-shadow: var(--rh-poster-shadow); }
+  .poster .img { position: absolute; inset: 0; }
+  .poster .dur { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.72); color: #fff; font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 4px; }
+  .poster-link { position: absolute; inset: 0; z-index: 1; }
+  .poster .over { position: absolute; inset: 0; z-index: 2; pointer-events: none; display: grid; place-items: center; background: rgba(17,19,22,.78); color: #eef0f3; text-align: center; font-size: 13px; padding: 8px; }
+  .poster .over .btn { pointer-events: auto; }
+  .poster .over .pbar { width: 60%; height: 4px; background: rgba(0,0,0,.35); border-radius: 2px; margin: 8px auto 0; overflow: hidden; }
+  .poster .over .pbar i { display: block; height: 100%; background: #ff8a70; }
+  .vcard:hover .poster, .vcard:focus-within .poster { outline: 2px solid var(--rh-accent-bright); outline-offset: 2px; }
+  .vcard h3 a { color: inherit; text-decoration: none; }
+  .vcard h3 a:hover { text-decoration: underline; }
+  .vcard h3 { font-size: 15px; font-weight: 600; margin: 10px 0 4px; line-height: 1.35; }
+  .vcard .meta { display: flex; gap: 8px; align-items: center; color: var(--rh-muted); font-size: 13px; flex-wrap: wrap; }
+  .skel { background: linear-gradient(90deg, var(--rh-idle-soft), var(--rh-line), var(--rh-idle-soft)); background-size: 200% 100%; animation: sk 1.4s linear infinite; border-radius: var(--rh-r); }
+  @keyframes sk { to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+
+  /* Library list view */
+  .lib-table { width: 100%; background: var(--rh-surface); border: 1px solid var(--rh-line); border-radius: var(--rh-r-lg); overflow: hidden; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+  .lib-table th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--rh-muted); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--rh-line); text-align: left; }
+  .lib-table td { padding: 10px 12px; border-bottom: 1px solid var(--rh-line); vertical-align: middle; }
+  .lib-table tr:last-child td { border-bottom: 0; }
+  .lib-table .th-img { width: 80px; aspect-ratio: 16/9; border-radius: var(--rh-r-sm); }
+  .lib-table a { color: var(--rh-text); font-weight: 600; text-decoration: none; display: inline-block; min-height: 24px; }
+  .table-wrap { overflow-x: auto; border-radius: var(--rh-r-lg); }
+
+  .empty { text-align: center; padding: 80px 16px; border: 2px dashed var(--rh-line); border-radius: var(--rh-r-lg); background: var(--rh-surface); }
+  .empty h2 { font-size: 20px; font-weight: 800; margin: 0 0 8px; }
+  .alert-rh { background: var(--rh-bad-soft); color: var(--rh-bad); border-radius: var(--rh-r); padding: 12px 16px; font-weight: 500; display: flex; gap: 12px; align-items: center; }
+
+  /* Watch page (dark) */
+  .watch-stage { background: radial-gradient(ellipse at 50% -10%, #2a2f38 0%, #111316 65%); padding: 24px 0 8px; }
+  .player { position: relative; aspect-ratio: 16/9; width: min(100%, calc((100vh - 200px) * 16 / 9)); margin: 0 auto; border-radius: var(--rh-r-lg); overflow: hidden; background: #0b0d10; box-shadow: 0 24px 60px rgba(0,0,0,.55); }
+  .player .img { position: absolute; inset: 0; }
+  .player .bigplay { position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; margin: -36px 0 0 -36px; border-radius: 50%; background: var(--rh-accent); border: 0; display: grid; place-items: center; }
+  .player .bigplay::after { content: ""; border-left: 22px solid var(--rh-on-accent); border-top: 13px solid transparent; border-bottom: 13px solid transparent; margin-left: 6px; }
+  .ctl { position: absolute; left: 0; right: 0; bottom: 0; padding: 32px 16px 12px; background: linear-gradient(transparent, rgba(0,0,0,.8)); color: #fff; }
+  .ctl .scrub { position: relative; height: 24px; margin-bottom: 4px; cursor: pointer; }
+  .ctl .scrub::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 5px; margin-top: -2.5px; background: rgba(255,255,255,.25); border-radius: 3px; }
+  .ctl .scrub .buf { position: absolute; left: 0; top: 50%; height: 5px; margin-top: -2.5px; width: 55%; background: rgba(255,255,255,.35); border-radius: 3px; }
+  .ctl .scrub .pos { position: absolute; left: 0; top: 50%; height: 5px; margin-top: -2.5px; width: 34%; background: var(--rh-accent-bright); border-radius: 3px; }
+  .ctl .scrub .knob { position: absolute; left: 34%; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: #fff; }
+  .ctl .preview { position: absolute; left: 34%; bottom: 26px; width: 160px; margin-left: -80px; display: none; text-align: center; }
+  .ctl .scrub:hover .preview, .ctl .scrub:focus-visible .preview { display: block; }
+  .ctl .preview .pi { aspect-ratio: 16/9; border: 2px solid #fff; border-radius: var(--rh-r-sm); }
+  .ctl .preview span { font-size: 12px; font-weight: 600; text-shadow: 0 1px 2px #000; }
+  .ctl .row1 { display: flex; align-items: center; gap: 16px; font-size: 13px; }
+  .ctl button { background: none; border: 0; color: #fff; min-width: 40px; min-height: 40px; font-size: 16px; }
+  .ctl .q { margin-left: auto; position: relative; }
+  .ctl .q > button { font-size: 13px; font-weight: 600; border: 1px solid rgba(255,255,255,.45); border-radius: var(--rh-r-sm); min-height: 30px; padding: 0 10px; }
+  .qmenu { position: absolute; right: 0; bottom: 40px; background: rgba(26,29,34,.97); border: 1px solid var(--rh-line); border-radius: var(--rh-r); padding: 4px; display: none; min-width: 140px; }
+  .qmenu.open { display: block; }
+  .qmenu button { display: flex; width: 100%; justify-content: space-between; font-size: 13px; padding: 0 10px; min-height: 36px; border-radius: var(--rh-r-sm); }
+  .qmenu button:hover { background: var(--rh-raised); }
+  .qmenu button.on::after { content: "✓"; color: var(--rh-accent); }
+  .notready { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 16px; background: rgba(17,19,22,.78); color: #eef0f3; }
+  .notready .text-muted-rh { color: #d5dae0 !important; }
+  .watch-body { padding: 24px 0 64px; }
+  .watch-body h1 { font-size: 24px; font-weight: 800; letter-spacing: -.01em; margin: 0 0 8px; }
+  .watch-body .meta { display: flex; gap: 8px 16px; flex-wrap: wrap; align-items: center; color: var(--rh-muted); font-size: 14px; }
+  .watch-body .desc { color: var(--rh-muted); max-width: 68ch; margin-top: 16px; line-height: 1.6; }
+  .rail h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--rh-muted); font-weight: 600; margin: 0 0 12px; }
+  .rail a { display: grid; grid-template-columns: 128px 1fr; gap: 12px; text-decoration: none; color: var(--rh-text); margin-bottom: 16px; }
+  .rail .ri { aspect-ratio: 16/9; border-radius: var(--rh-r-sm); box-shadow: var(--rh-poster-shadow); }
+  .rail b { display: block; font-size: 14px; font-weight: 600; line-height: 1.35; margin-bottom: 4px; }
+
+  /* Modals inherit the screen's tokens */
+  .modal-content { background: var(--rh-surface); color: var(--rh-text); border: 1px solid var(--rh-line); border-radius: var(--rh-r-lg); }
+  .modal-header, .modal-footer { border-color: var(--rh-line); }
+  .modal-title { font-weight: 800; font-size: 18px; }
+  .rh-dark .btn-close { filter: invert(1) grayscale(1) brightness(2); }
+  .nav-tabs { border-color: var(--rh-line); }
+  .nav-tabs .nav-link { color: var(--rh-muted); font-weight: 600; border: 0; border-bottom: 2px solid transparent; }
+  .nav-tabs .nav-link.active { color: var(--rh-text); background: transparent; border-bottom-color: var(--rh-accent); }
+  .copyrow { display: flex; gap: 8px; }
+  .copyrow code { flex: 1; min-width: 0; background: var(--rh-canvas); border: 1px solid var(--rh-line); border-radius: var(--rh-r); padding: 9px 12px; color: var(--rh-text); font-family: var(--rh-mono); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  textarea.mono { background: var(--rh-canvas); color: var(--rh-text); border: 1px solid var(--rh-control); border-radius: var(--rh-r); width: 100%; padding: 10px 12px; resize: none; }
+  .domain { display: inline-flex; gap: 6px; align-items: center; background: var(--rh-raised); border: 1px solid var(--rh-line); border-radius: 999px; padding: 2px 6px 2px 12px; font-size: 13px; margin: 0 6px 6px 0; }
+  .domain button { background: none; border: 0; color: var(--rh-muted); min-width: 24px; }
+  .label-sm { font-size: 13px; font-weight: 600; margin-bottom: 6px; display: block; }
+
+  /* Upload */
+  .drop { border: 2px dashed var(--rh-line); border-radius: var(--rh-r-lg); background: var(--rh-surface); padding: 40px 16px; text-align: center; transition: border-color .15s, background .15s; }
+  .drop.over { border-color: var(--rh-accent-bright); background: var(--rh-accent-soft); }
+  .drop .big { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+  .uprow { display: grid; grid-template-columns: 1fr 180px auto; gap: 16px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--rh-line); background: var(--rh-surface); }
+  .uprow:first-child { border-radius: var(--rh-r-lg) var(--rh-r-lg) 0 0; } .uprow:last-child { border-bottom: 0; border-radius: 0 0 var(--rh-r-lg) var(--rh-r-lg); }
+  .uplist { border: 1px solid var(--rh-line); border-radius: var(--rh-r-lg); margin-top: 24px; }
+  .uprow b { font-weight: 600; font-size: 14px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .uprow small { color: var(--rh-muted); font-size: 13px; }
+  .pbar2 { height: 6px; background: var(--rh-idle-soft); border-radius: 3px; overflow: hidden; } .pbar2 i { display: block; height: 100%; background: var(--rh-accent-bright); }
+  @media (max-width: 575px) { .uprow { grid-template-columns: 1fr; gap: 8px; } }
+
+  /* Phone width */
+  @media (max-width: 575px) {
+    .rh-nav .container-xl { gap: 12px; }
+    .rh-nav .container-xl { flex-wrap: wrap; row-gap: 0; }
+    .rh-nav .links { order: 3; width: 100%; gap: 20px; overflow-x: auto; border-top: 1px solid var(--rh-line); }
+    .rh-nav a.nav-l { padding: 12px 0; white-space: nowrap; }
+    .lib-table .col-opt { display: none; }
+    .lib-head .tools { margin-left: 0; width: 100%; }
+    .watch-stage { padding-top: 0; }
+    .watch-stage .container-xl { padding: 0; }
+    .player { border-radius: 0; }
+    .rail a { grid-template-columns: 112px 1fr; }
+  }
+
+  /* Prototype-only chrome: screen + state switcher, decisions panel */
+  .proto-bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2000; background: #16191d; color: #fff; border-radius: 999px; padding: 6px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; box-shadow: 0 8px 24px rgba(0,0,0,.35); font: 600 12px system-ui, sans-serif; max-width: calc(100vw - 32px); }
+  .proto-bar button { background: transparent; color: #c9ced4; border: 0; border-radius: 999px; padding: 6px 12px; }
+  .proto-bar button.on { background: #fff; color: #16191d; }
+  .proto-bar .sep { width: 1px; background: #3a3f46; margin: 4px 2px; }
+  .dec-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); background: #fff; color: #16191d; z-index: 2100; transform: translateX(100%); transition: transform .2s; overflow-y: auto; box-shadow: -8px 0 24px rgba(0,0,0,.2); font: 14px/1.5 system-ui, sans-serif; padding: 24px; }
+  .dec-panel.open { transform: none; }
+  .dec-panel h2 { font-size: 18px; font-weight: 700; } .dec-panel ol { padding-left: 20px; } .dec-panel li { margin-bottom: 12px; }
+  .dec-panel li b { display: block; } .dec-panel li span { color: #5b636c; display: block; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<!-- ================= LIBRARY ================= -->
+<section class="rh-screen rh-admin active" id="s-library">
+  <nav class="rh-nav"><div class="container-xl">
+    <a class="rh-brand" href="#library">reel<i>host</i></a>
+    <div class="links"><a class="nav-l on" href="#library">Library</a><a class="nav-l" href="#upload-page">Uploads</a><a class="nav-l" href="#library">API keys</a></div>
+    <div class="right"><button class="btn btn-rh" data-bs-toggle="modal" data-bs-target="#m-quick">+ Upload</button><span class="rh-avatar" aria-label="Account">AM</span></div>
+  </div></nav>
+  <main class="container-xl pb-5">
+    <div class="lib-head">
+      <h1>Library</h1><span class="count tnum" id="lib-count">8 videos</span>
+      <div class="tools">
+        <select class="form-select form-select-sm" style="width:auto" aria-label="Sort"><option>Newest first</option><option>Most viewed</option><option>Title A to Z</option></select>
+        <div class="seg" role="group" aria-label="View"><button class="on" data-view="grid" aria-pressed="true">Grid</button><button data-view="list" aria-pressed="false">List</button></div>
+      </div>
+    </div>
+    <div id="lib-body"></div>
+  </main>
+</section>
+
+<!-- ================= WATCH (dark) ================= -->
+<section class="rh-screen rh-dark" id="s-watch">
+  <nav class="rh-nav"><div class="container-xl">
+    <a class="rh-brand" href="#library">reel<i>host</i></a>
+    <div class="links"><a class="nav-l" href="#library">Library</a><a class="nav-l" href="#upload-page">Uploads</a><a class="nav-l" href="#library">API keys</a></div>
+    <div class="right"><button class="btn btn-rh" data-bs-toggle="modal" data-bs-target="#m-quick">+ Upload</button><span class="rh-avatar">AM</span></div>
+  </div></nav>
+  <main id="watch-missing" class="container-xl" hidden style="padding:96px 16px;text-align:center"><h1 style="font-size:24px;font-weight:800">Video not found</h1><p class="text-muted-rh">It may have been deleted, or the address is wrong.</p><a class="btn btn-rh" href="#library">Back to the library</a></main>
+  <div class="watch-stage" id="watch-stage"><div class="container-xl">
+    <div class="player" id="player">
+      <div class="img" style="background:linear-gradient(135deg,#34465a 0%,#16222e 60%,#0b1118 100%)"></div>
+      <div id="player-ui">
+        <button class="bigplay" aria-label="Play"></button>
+        <div class="ctl">
+          <div class="scrub" id="scrub" aria-label="Seek" role="slider" aria-valuemin="0" aria-valuemax="768" aria-valuenow="261" aria-valuetext="4 minutes 21 seconds of 12 minutes 48 seconds" tabindex="0">
+            <div class="buf"></div><div class="pos"></div><div class="knob"></div>
+            <div class="preview"><div class="pi" style="background:linear-gradient(135deg,#46596d,#1b2733)"></div><span>4:21</span></div>
+          </div>
+          <div class="row1 tnum">
+            <button aria-label="Play">▶</button><button aria-label="Mute">◖)</button><span id="ptime">4:21 / 12:48</span>
+            <div class="q"><button id="qbtn" aria-haspopup="true" aria-expanded="false">Auto · 1080p</button>
+              <div class="qmenu" id="qmenu" role="menu"><button class="on" role="menuitem">Auto</button><button role="menuitem">1080p</button><button role="menuitem">720p</button><button role="menuitem">360p</button></div></div>
+            <button aria-label="Fullscreen">⛶</button>
+          </div>
+        </div>
+      </div>
+      <div class="notready" id="player-notready" hidden><div><span class="st st-proc mb-2">Processing 62%</span><div class="text-muted-rh" style="font-size:14px">Building 1080p, 720p and 360p. This page updates when it is ready.</div></div></div>
+    </div>
+  </div></div>
+  <div class="container-xl watch-body" id="watch-main">
+    <div class="row gy-4 gx-lg-5">
+      <div class="col-lg-8">
+        <h1>Lesson 3: Grouping data with pandas</h1>
+        <div class="meta tnum" id="watch-meta"></div>
+        <div class="d-flex gap-2 mt-3 flex-wrap">
+          <button class="btn btn-rh" id="btn-share" data-bs-toggle="modal" data-bs-target="#m-share" data-tab="link">Share link</button>
+          <button class="btn btn-ghost" id="btn-embed" data-bs-toggle="modal" data-bs-target="#m-share" data-tab="embed">Embed</button>
+          <button class="btn btn-ghost">Edit details</button>
+          <button class="btn btn-ghost" data-bs-toggle="modal" data-bs-target="#m-delete">Delete</button>
+        </div>
+        <p class="text-muted-rh mt-2 mb-0" id="share-hint" style="font-size:13px" hidden>Sharing and embeds open once the video is ready.</p>
+        <p class="desc">Group rows by a column and summarise each group with mean and sum. We use a table of daily trading volume by sector and finish with sorting the result.</p>
+      </div>
+      <aside class="col-lg-4 rail">
+        <h2>In this library</h2>
+        <a href="#watch"><div class="ri" style="background:linear-gradient(135deg,#5a4a6e,#1d1a2b)"></div><div><b>Lesson 4: Joins and merges</b><span class="st st-ready">Ready</span> <small class="text-muted-rh tnum">14:02</small></div></a>
+        <a href="#watch"><div class="ri" style="background:linear-gradient(135deg,#3e6a5c,#14251f)"></div><div><b>Lesson 5: Plotting basics</b><span class="st st-proc">Processing 62%</span></div></a>
+        <a href="#watch"><div class="ri" style="background:linear-gradient(135deg,#6e5a3e,#2a2014)"></div><div><b>Course trailer</b><span class="st st-failed">Failed</span></div></a>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ================= UPLOAD PAGE (multiple) ================= -->
+<section class="rh-screen rh-admin" id="s-upload-page">
+  <nav class="rh-nav"><div class="container-xl">
+    <a class="rh-brand" href="#library">reel<i>host</i></a>
+    <div class="links"><a class="nav-l" href="#library">Library</a><a class="nav-l on" href="#upload-page">Uploads</a><a class="nav-l" href="#library">API keys</a></div>
+    <div class="right"><span class="rh-avatar">AM</span></div>
+  </div></nav>
+  <main class="container-xl pb-5" style="max-width:880px">
+    <div class="lib-head"><h1>Upload videos</h1><span class="count">Several files at once. Each one is processed in turn.</span></div>
+    <div class="drop" id="drop-page">
+      <div class="big">Drop video files here</div>
+      <div class="text-muted-rh mb-3">MP4, MOV, MKV or WebM · up to 2 GB each</div>
+      <button class="btn btn-rh">Choose files</button>
+    </div>
+    <div class="uplist" id="uplist">
+      <div class="uprow"><div><b>lesson-06-pivot-tables.mp4</b><small class="tnum">Uploading · 812 MB of 1.1 GB</small></div><div class="pbar2"><i style="width:72%"></i></div><button class="btn btn-ghost btn-sm">Cancel</button></div>
+      <div class="uprow"><div><b>lesson-05-plotting.mov</b><small class="tnum">Processing 62% · 720p</small></div><div class="pbar2"><i style="width:62%"></i></div><span class="st st-proc">Processing</span></div>
+      <div class="uprow"><div><b>lesson-07-dates.mp4</b><small>Waiting for the worker</small></div><div class="pbar2"><i style="width:0"></i></div><span class="st st-queued">Queued</span></div>
+      <div class="uprow"><div><b>lesson-04-joins.mp4</b><small class="tnum">Ready · 14:02 · 3 qualities</small></div><div class="pbar2"><i style="width:100%;background:var(--rh-ok)"></i></div><a class="btn btn-ghost btn-sm" href="#watch">Open</a></div>
+      <div class="uprow"><div><b>notes.txt</b><small style="color:var(--rh-bad)">Not a video file. Choose an MP4, MOV, MKV or WebM.</small></div><div></div><span class="st st-failed">Rejected</span></div>
+      <div class="uprow"><div><b>raw-capture-4k.mov</b><small style="color:var(--rh-bad)">3.4 GB is over the 2 GB limit.</small></div><div></div><span class="st st-failed">Rejected</span></div>
+    </div>
+  </main>
+</section>
+
+<!-- ================= 403 (dark) ================= -->
+<section class="rh-screen rh-dark" id="s-403">
+  <div class="container-xl d-grid" style="min-height:100vh;place-items:center;text-align:center">
+    <div style="max-width:440px">
+      <a class="rh-brand d-inline-block mb-4" href="#library">reel<i>host</i></a>
+      <h1 style="font-size:24px;font-weight:800">This link has expired</h1>
+      <p class="text-muted-rh">Signed links stop working after the time the owner chose. Ask the owner for a new link.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= MODALS ================= -->
+<div class="modal fade" id="m-quick" tabindex="-1" aria-labelledby="m-quick-t" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header"><h2 class="modal-title" id="m-quick-t">Upload a video</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body">
+    <div id="quick-pick">
+      <div class="drop" id="drop-quick"><div class="big">Drop one video</div><div class="text-muted-rh mb-3">Up to 2 GB</div><button class="btn btn-rh" id="quick-go">Choose file</button></div>
+      <p class="text-muted-rh mt-3 mb-0" style="font-size:13px">Several files? Use the <a href="#upload-page" data-bs-dismiss="modal" style="color:var(--rh-accent)">Uploads page</a>.</p>
+    </div>
+    <div id="quick-progress" hidden>
+      <label class="label-sm" for="q-title">Title</label><input class="form-control" id="q-title" value="Lesson 8: Rolling windows" aria-describedby="q-title-hint"><p class="text-muted-rh mt-1 mb-3" id="q-title-hint" style="font-size:13px">Saved with the video. You can change it later.</p>
+      <div class="d-flex justify-content-between tnum" style="font-size:13px"><b>lesson-08-rolling.mp4</b><span class="text-muted-rh" id="q-pct">Uploading 38%</span></div>
+      <div class="pbar2 mt-2"><i id="q-bar" style="width:38%"></i></div>
+      <p class="text-muted-rh mt-3 mb-0" style="font-size:13px">Keep this open until the upload finishes. Processing then runs in the background, and you can close this.</p>
+    </div>
+  </div>
+  <div class="modal-footer" id="quick-foot"><button class="btn btn-ghost" data-bs-dismiss="modal">Cancel</button></div>
+  <div class="modal-footer" id="quick-confirm" hidden><span class="me-auto">Stop this upload? The file is not saved.</span><button class="btn btn-ghost" id="quick-keep">Keep uploading</button><button class="btn btn-bad" id="quick-stop">Stop upload</button></div>
+  <div class="modal-footer" id="quick-done" hidden><button class="btn btn-ghost" data-bs-dismiss="modal">Done</button><a class="btn btn-rh" href="#watch" id="quick-open">Open video</a></div>
+</div></div></div>
+
+<div class="modal fade" id="m-share" tabindex="-1" aria-labelledby="m-share-t" aria-hidden="true"><div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+  <div class="modal-header"><h2 class="modal-title" id="m-share-t">Share “Lesson 3: Grouping data with pandas”</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body">
+    <ul class="nav nav-tabs mb-4" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#t-link" id="tab-link" role="tab" aria-controls="t-link" aria-selected="true">Link</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-embed" id="tab-embed" role="tab" aria-controls="t-embed" aria-selected="false">Embed</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-privacy" id="tab-privacy" role="tab" aria-controls="t-privacy" aria-selected="false">Privacy</button></li>
+    </ul>
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="t-link" role="tabpanel" aria-labelledby="tab-link">
+        <span class="label-sm" id="exp-label">Link expires in</span>
+        <div class="seg mb-3" role="group" aria-labelledby="exp-label"><button aria-pressed="false">1 hour</button><button class="on" aria-pressed="true">1 day</button><button aria-pressed="false">7 days</button></div>
+        <div class="copyrow"><code id="link-url">https://reelhost.example.com/watch/6748c1?t=1764499200.9f3a2c71be04</code><button class="btn btn-rh copybtn" data-copy="link-url">Copy</button></div>
+        <p class="text-muted-rh mt-2 mb-0" style="font-size:13px">Anyone with this link can watch until <span class="tnum">1 Dec 2026, 14:00</span>. Making a new link does not cancel older ones.</p>
+      </div>
+      <div class="tab-pane fade" id="t-embed" role="tabpanel" aria-labelledby="tab-embed">
+        <span class="label-sm" id="sites-label">Allowed sites</span>
+        <div class="mb-2"><span class="domain">learn.example.com<button aria-label="Remove learn.example.com">✕</button></span><span class="domain">localhost:8080<button aria-label="Remove localhost:8080">✕</button></span></div>
+        <div class="d-flex gap-2 mb-1"><input class="form-control" placeholder="Add a site, for example blog.example.com" aria-label="Add a site"><button class="btn btn-ghost">Add</button></div>
+        <p class="text-muted-rh mb-4" style="font-size:13px">Browsers block the player on any site not in this list.</p>
+        <label class="label-sm" for="embed-code">Embed code</label>
+        <textarea class="mono" rows="4" id="embed-code" readonly>&lt;iframe src="https://reelhost.example.com/embed/6748c1" width="640" height="360" allow="fullscreen" allowfullscreen&gt;&lt;/iframe&gt;</textarea>
+        <div class="d-flex gap-2 mt-2 align-items-center"><button class="btn btn-rh copybtn" data-copy="embed-code">Copy code</button><label class="text-muted-rh" style="font-size:13px" for="embed-size">Size</label><select class="form-select" id="embed-size" style="width:auto"><option>640 × 360</option><option>960 × 540</option><option>Responsive</option></select></div>
+      </div>
+      <div class="tab-pane fade" id="t-privacy" role="tabpanel" aria-labelledby="tab-privacy">
+        <div class="form-check mb-3"><input class="form-check-input" type="radio" name="pv" id="pv1"><label class="form-check-label" for="pv1"><b>Private</b><br><span class="text-muted-rh" style="font-size:13px">Only you, and people with a signed link.</span></label></div>
+        <div class="form-check mb-3"><input class="form-check-input" type="radio" name="pv" id="pv2" checked><label class="form-check-label" for="pv2"><b>Unlisted</b><br><span class="text-muted-rh" style="font-size:13px">Anyone with the page address. Not listed on your channel.</span></label></div>
+        <div class="form-check"><input class="form-check-input" type="radio" name="pv" id="pv3"><label class="form-check-label" for="pv3"><b>Public</b><br><span class="text-muted-rh" style="font-size:13px">Listed on your public channel page.</span></label></div>
+        <p class="mt-3 mb-0" id="pv-status" role="status" aria-live="polite" style="font-size:13px;color:var(--rh-ok)"></p>
+      </div>
+    </div>
+  </div>
+</div></div></div>
+
+<div class="modal fade" id="m-delete" tabindex="-1" aria-labelledby="m-del-t" aria-hidden="true"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header"><h2 class="modal-title" id="m-del-t">Delete this video?</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+  <div class="modal-body">“Lesson 3: Grouping data with pandas” and all its qualities, thumbnails and links are removed. Embeds stop playing. This cannot be undone.</div>
+  <div class="modal-footer"><button class="btn btn-ghost" data-bs-dismiss="modal">Keep it</button><button class="btn btn-bad" data-bs-dismiss="modal">Delete video</button></div>
+</div></div></div>
+
+<!-- ================= PROTOTYPE CHROME ================= -->
+<div class="proto-bar" role="toolbar" aria-label="Prototype controls">
+  <button data-go="library" class="on">Library</button><button data-go="watch">Watch</button><button data-go="upload-page">Uploads</button><button data-go="403">Expired link</button>
+  <span class="sep"></span>
+  <button data-state="default" class="on">Default</button><button data-state="empty">Empty</button><button data-state="loading">Loading</button><button data-state="error">Error</button>
+  <span class="sep"></span>
+  <button id="dec-toggle">Decisions</button>
+</div>
+
+<aside class="dec-panel" id="dec-panel" aria-label="Design decisions">
+  <div class="d-flex justify-content-between align-items-center mb-3"><h2 class="m-0">Design decisions</h2><button class="btn btn-sm btn-outline-secondary" id="dec-close">Close</button></div>
+  <ol>
+    <li><b>Light admin, dark watch page</b>Library and uploads are calm and light (A). The watch page, embed and expired-link page are dark (B).<span>Why: owners manage videos in daylight UI, while dark surroundings make the video the brightest thing on screen. Alternative: dark everywhere. Trade-off: two token sets to keep in step.</span></li>
+    <li><b>Coral as the only accent</b>#c63f29 on light (5.1:1 with white text), #ff6f52 on dark with dark text.<span>Why: one warm colour marks the primary action and the playhead, and stays distinct from the green, amber and red status colours. Alternative: B's amber. Trade-off: amber would clash with the "Processing" colour.</span></li>
+    <li><b>Poster grid by default, list on demand</b>Grid and List toggle, plus a sort menu.<span>Why: posters make lessons recognisable (Plex), and the list helps when comparing views and dates (Vimeo manager). Trade-off: two layouts to build.</span></li>
+    <li><b>Status on the poster</b>Processing shows a percentage bar over the poster, and Failed shows the reason with Retry.<span>Why: the owner sees what needs action without opening each video. Alternative: a status column only. Trade-off: covers the poster while processing.</span></li>
+    <li><b>Status pills carry a dot and a word</b>Ready, Queued, Processing, Failed.<span>Why: colour is never the only signal (colour-blind owners). Alternative: icon only.</span></li>
+    <li><b>Share and embed in one modal with tabs</b>Link, Embed and Privacy tabs. Share opens Link, and Embed opens Embed.<span>Why: your pick (2C) keeps the watch page clean; a wide modal leaves room for the allowed-sites list. Trade-off: it covers the video while open.</span></li>
+    <li><b>Expiry as three fixed choices</b>1 hour, 1 day or 7 days, with the exact end time written below.<span>Why: matches the plan's limits and avoids a date picker. Alternative: free date picker.</span></li>
+    <li><b>Two upload paths</b>"+ Upload" opens a single-file modal for speed. The Uploads page takes many files and shows each file's progress and rejections.<span>Why: your pick (3B with 3A). Trade-off: closing the modal mid-upload cancels it, so the modal says to keep it open.</span></li>
+    <li><b>Rejections in plain words</b>"3.4 GB is over the 2 GB limit", "Not a video file".<span>Why: the owner can fix the file without guessing.</span></li>
+    <li><b>Manrope with tabular numbers</b>Scale 24 / 18 / 15 / 14 / 13 / 12. Durations, views and progress use tabular numerals.<span>Why: a warm, modern sans fits a creator tool, and numbers stop jumping as progress updates. Alternative: system fonts.</span></li>
+    <li><b>Scrub preview and quality menu in the player</b>Hovering the bar shows a sprite thumbnail and time; the quality menu lists Auto and each built rung.<span>Why: the plan's sprite and ladder become visible features. Trade-off: a custom control bar over hls.js.</span></li>
+    <li><b>Delete names the video and says what is lost</b><span>Why: deletion removes files and breaks embeds, so it must be confirmed.</span></li>
+  </ol>
+</aside>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // Prototype only: in-memory data and screen switching.
+  const videos = [
+    { t: "Lesson 3: Grouping data with pandas", d: "12:48", st: "ready", pv: "Unlisted", v: 214, g: "#34465a,#16222e" },
+    { t: "Lesson 5: Plotting basics", d: "", st: "proc", pct: 62, pv: "Private", v: 0, g: "#3e6a5c,#14251f" },
+    { t: "Course trailer", d: "", st: "failed", err: "ffmpeg stopped: the file ends early", pv: "Public", v: 0, g: "#6e5a3e,#2a2014" },
+    { t: "Lesson 4: Joins and merges", d: "14:02", st: "ready", pv: "Unlisted", v: 97, g: "#5a4a6e,#1d1a2b" },
+    { t: "Lesson 7: Working with dates", d: "", st: "queued", pv: "Private", v: 0, g: "#4a5a6e,#1a222b" },
+    { t: "Lesson 2: Loading CSV files", d: "9:31", st: "ready", pv: "Public", v: 488, g: "#6e3e4a,#2b141a" },
+    { t: "Lesson 1: Python refresher", d: "18:05", st: "ready", pv: "Public", v: 1240, g: "#3e5a6e,#14202b" },
+    { t: "Office hours, 21 Nov", d: "41:17", st: "ready", pv: "Private", v: 12, g: "#5a6e3e,#202b14" },
+  ];
+  const label = { ready: "Ready", proc: "Processing", failed: "Failed", queued: "Queued" };
+  let view = "grid", state = "default";
+
+  function pill(v) { return `<span class="st st-${v.st}">${label[v.st]}${v.st === "proc" ? " " + v.pct + "%" : ""}</span>`; }
+  function overlay(v) {
+    if (v.st === "proc") return `<div class="over"><div>Processing ${v.pct}%<div class="pbar"><i style="width:${v.pct}%"></i></div></div></div>`;
+    if (v.st === "queued") return `<div class="over"><div>Queued</div></div>`;
+    if (v.st === "failed") return `<div class="over"><div>${v.err}<br><button class="btn btn-sm btn-rh mt-2" aria-label="Retry ${v.t}">Retry</button></div></div>`;
+    return `<span class="dur tnum">${v.d}</span>`;
+  }
+  function renderLibrary() {
+    const el = document.getElementById("lib-body");
+    document.getElementById("lib-count").textContent = state === "empty" ? "0 videos" : videos.length + " videos";
+    if (state === "empty") {
+      el.innerHTML = `<div class="empty"><h2>No videos yet</h2><p class="text-muted-rh">Upload a video and reelhost builds 1080p, 720p and 360p streams with thumbnails.</p><button class="btn btn-rh" data-bs-toggle="modal" data-bs-target="#m-quick">Upload your first video</button></div>`;
+      return;
+    }
+    if (state === "loading") {
+      el.innerHTML = `<div class="poster-grid">${Array.from({ length: 8 }, () => `<div><div class="skel" style="aspect-ratio:16/9"></div><div class="skel mt-2" style="height:14px;width:80%"></div><div class="skel mt-2" style="height:12px;width:50%"></div></div>`).join("")}</div>`;
+      return;
+    }
+    const err = state === "error" ? `<div class="alert-rh mb-4" role="alert">Could not load your videos. The database did not answer.<button class="btn btn-sm btn-ghost ms-auto">Try again</button></div>` : "";
+    if (view === "grid") {
+      el.innerHTML = err + `<div class="poster-grid">${videos.map(v => `
+        <article class="vcard"><div class="poster"><div class="img" style="background:linear-gradient(135deg,${v.g})"></div><a class="poster-link" href="#watch" tabindex="-1" aria-hidden="true"></a>${overlay(v)}</div>
+        <h3><a href="#watch">${v.t}</a></h3><div class="meta tnum">${pill(v)}<span class="priv">${v.pv}</span>${v.st === "ready" ? `<span>${v.v.toLocaleString("en-MY")} views</span>` : ""}</div></article>`).join("")}</div>`;
+    } else {
+      el.innerHTML = err + `<div class="table-wrap"><table class="lib-table tnum"><thead><tr><th class="col-opt"><span class="visually-hidden">Poster</span></th><th>Title</th><th>Status</th><th class="col-opt">Length</th><th class="col-opt">Privacy</th><th class="col-opt">Views</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${videos.map(v => `
+        <tr><td class="col-opt"><div class="th-img" style="background:linear-gradient(135deg,${v.g})"></div></td><td><a href="#watch">${v.t}</a>${v.st === "failed" ? `<div class="text-muted-rh" style="font-size:13px">${v.err}</div>` : ""}</td><td>${pill(v)}</td><td class="col-opt">${v.d || "n/a"}</td><td class="col-opt">${v.pv}</td><td class="col-opt">${v.st === "ready" ? v.v.toLocaleString("en-MY") : "n/a"}</td>
+        <td>${v.st === "failed" ? `<button class="btn btn-sm btn-ghost" aria-label="Retry ${v.t}">Retry</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
+    }
+  }
+  function renderWatch() {
+    const missing = state === "empty";
+    document.getElementById("watch-missing").hidden = !missing;
+    document.getElementById("watch-stage").hidden = missing;
+    document.getElementById("watch-main").hidden = missing;
+    const notReady = state === "loading" || state === "error";
+    const meta = {
+      default: '<span class="st st-ready">Ready</span><span>Unlisted</span><span>12:48</span><span>1080p · 720p · 360p</span><span>214 views</span><span>26 Nov 2026</span>',
+      loading: '<span class="st st-proc">Processing 62%</span><span>Unlisted</span><span>Uploaded 30 Nov 2026</span>',
+      error: '<span class="st st-failed">Failed</span><span>Unlisted</span><span>Uploaded 30 Nov 2026</span>',
+      empty: "",
+    };
+    document.getElementById("watch-meta").innerHTML = meta[state];
+    ["btn-share", "btn-embed"].forEach(id => { document.getElementById(id).disabled = notReady; });
+    document.getElementById("share-hint").hidden = !notReady;
+    document.getElementById("player-ui").hidden = notReady;
+    const nr = document.getElementById("player-notready");
+    nr.hidden = !notReady;
+    nr.innerHTML = state === "error"
+      ? `<div><span class="st st-failed mb-2">Failed</span><div class="text-muted-rh" style="font-size:14px">ffmpeg stopped: the file ends early. The original upload is kept.</div><button class="btn btn-rh mt-3">Retry</button></div>`
+      : `<div><span class="st st-proc mb-2">Processing 62%</span><div class="text-muted-rh" style="font-size:14px">Building 1080p, 720p and 360p. This page updates when it is ready.</div></div>`;
+  }
+  function go(name) {
+    document.querySelectorAll(".rh-screen").forEach(s => s.classList.toggle("active", s.id === "s-" + name));
+    document.querySelectorAll("[data-go]").forEach(b => b.classList.toggle("on", b.dataset.go === name));
+    const dark = document.getElementById("s-" + name).classList.contains("rh-dark");
+    document.querySelectorAll(".modal").forEach(m => m.classList.toggle("rh-dark", dark));
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", () => go(location.hash.slice(1) || "library"));
+  document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { location.hash = b.dataset.go; });
+  document.querySelectorAll("[data-state]").forEach(b => b.onclick = () => {
+    state = b.dataset.state;
+    document.querySelectorAll("[data-state]").forEach(x => x.classList.toggle("on", x === b));
+    renderLibrary(); renderWatch();
+  });
+  document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => {
+    view = b.dataset.view;
+    document.querySelectorAll("[data-view]").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); });
+    renderLibrary();
+  });
+  document.querySelectorAll(".seg button").forEach(b => { if (!b.dataset.view) b.addEventListener("click", () => b.parentElement.querySelectorAll("button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); })); });
+
+  // Share modal opens on the tab of the button that opened it
+  document.getElementById("m-share").addEventListener("show.bs.modal", e => {
+    const tab = e.relatedTarget && e.relatedTarget.dataset.tab === "embed" ? "tab-embed" : "tab-link";
+    bootstrap.Tab.getOrCreateInstance(document.getElementById(tab)).show();
+  });
+  document.querySelectorAll(".copybtn").forEach(b => b.onclick = () => {
+    const src = document.getElementById(b.dataset.copy);
+    navigator.clipboard && navigator.clipboard.writeText(src.value || src.textContent).catch(() => {});
+    const old = b.textContent; b.textContent = "Copied"; setTimeout(() => b.textContent = old, 2000);
+  });
+
+  // Quick upload: simulate progress after choosing a file
+  let quickTimer = null, uploading = false;
+  const qEl = id => document.getElementById(id);
+  function quickFooter(which) { ["quick-foot", "quick-confirm", "quick-done"].forEach(id => { qEl(id).hidden = id !== which; }); }
+  qEl("quick-go").onclick = () => {
+    qEl("quick-pick").hidden = true;
+    qEl("quick-progress").hidden = false;
+    uploading = true;
+    let p = 38;
+    quickTimer = setInterval(() => {
+      p = Math.min(100, p + 7);
+      qEl("q-bar").style.width = p + "%";
+      qEl("q-pct").textContent = p < 100 ? `Uploading ${p}%` : "Uploaded · queued for processing";
+      if (p === 100) { clearInterval(quickTimer); uploading = false; quickFooter("quick-done"); }
+    }, 400);
+  };
+  // Closing mid-upload asks first instead of silently dropping the file.
+  qEl("m-quick").addEventListener("hide.bs.modal", e => {
+    if (uploading && qEl("quick-confirm").hidden) { e.preventDefault(); quickFooter("quick-confirm"); qEl("quick-keep").focus(); }
+  });
+  qEl("quick-keep").onclick = () => quickFooter("quick-foot");
+  qEl("quick-stop").onclick = () => { clearInterval(quickTimer); uploading = false; bootstrap.Modal.getInstance(qEl("m-quick")).hide(); };
+  qEl("quick-open").onclick = () => bootstrap.Modal.getInstance(qEl("m-quick")).hide();
+  qEl("m-quick").addEventListener("hidden.bs.modal", () => {
+    clearInterval(quickTimer); uploading = false;
+    qEl("quick-pick").hidden = false;
+    qEl("quick-progress").hidden = true;
+    qEl("q-bar").style.width = "38%";
+    qEl("q-pct").textContent = "Uploading 38%";
+    quickFooter("quick-foot");
+  });
+  document.querySelectorAll('input[name="pv"]').forEach(r => r.addEventListener("change", () => {
+    qEl("pv-status").textContent = `Saved. This video is now ${r.nextElementSibling.querySelector("b").textContent.toLowerCase()}.`;
+  }));
+  ["drop-page", "drop-quick"].forEach(id => {
+    const d = document.getElementById(id);
+    d.addEventListener("dragover", e => { e.preventDefault(); d.classList.add("over"); });
+    d.addEventListener("dragleave", () => d.classList.remove("over"));
+    d.addEventListener("drop", e => { e.preventDefault(); d.classList.remove("over"); });
+  });
+
+  // Quality menu
+  const qb = document.getElementById("qbtn"), qm = document.getElementById("qmenu");
+  const qItems = [...qm.querySelectorAll("button")];
+  function closeQ(returnFocus) { qm.classList.remove("open"); qb.setAttribute("aria-expanded", false); if (returnFocus) qb.focus(); }
+  function openQ(index) { qm.classList.add("open"); qb.setAttribute("aria-expanded", true); qItems[index].focus(); }
+  qb.onclick = () => qm.classList.contains("open") ? closeQ(false) : openQ(Math.max(0, qItems.findIndex(x => x.classList.contains("on"))));
+  qb.addEventListener("keydown", e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); openQ(e.key === "ArrowDown" ? 0 : qItems.length - 1); }
+  });
+  qm.addEventListener("keydown", e => {
+    const i = qItems.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") { e.preventDefault(); qItems[(i + 1) % qItems.length].focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); qItems[(i - 1 + qItems.length) % qItems.length].focus(); }
+    else if (e.key === "Home") { e.preventDefault(); qItems[0].focus(); }
+    else if (e.key === "End") { e.preventDefault(); qItems[qItems.length - 1].focus(); }
+    else if (e.key === "Escape" || e.key === "Tab") { closeQ(e.key === "Escape"); }
+  });
+  document.addEventListener("click", e => { if (qm.classList.contains("open") && !qm.contains(e.target) && e.target !== qb) closeQ(false); });
+  qItems.forEach(b => b.onclick = () => {
+    qItems.forEach(x => x.classList.toggle("on", x === b));
+    qb.textContent = b.textContent === "Auto" ? "Auto · 1080p" : b.textContent; closeQ(true);
+  });
+
+  // Seek bar: Arrow keys move 5 s, Home and End jump to the ends.
+  const scrub = document.getElementById("scrub"), total = 768;
+  const fmt = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+  function seek(t) {
+    t = Math.max(0, Math.min(total, t));
+    const pct = (t / total * 100) + "%";
+    scrub.setAttribute("aria-valuenow", t);
+    scrub.setAttribute("aria-valuetext", `${Math.floor(t / 60)} minutes ${t % 60} seconds of 12 minutes 48 seconds`);
+    scrub.querySelector(".pos").style.width = pct;
+    scrub.querySelector(".knob").style.left = pct;
+    scrub.querySelector(".preview").style.left = pct;
+    scrub.querySelector(".preview span").textContent = fmt(t);
+    document.getElementById("ptime").textContent = `${fmt(t)} / 12:48`;
+  }
+  scrub.addEventListener("keydown", e => {
+    const now = +scrub.getAttribute("aria-valuenow");
+    const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
+    if (step) { e.preventDefault(); seek(now + step); }
+    else if (e.key === "Home") { e.preventDefault(); seek(0); }
+    else if (e.key === "End") { e.preventDefault(); seek(total); }
+  });
+
+  const panel = document.getElementById("dec-panel");
+  document.getElementById("dec-toggle").onclick = () => panel.classList.toggle("open");
+  document.getElementById("dec-close").onclick = () => panel.classList.remove("open");
+
+  renderLibrary(); renderWatch(); go(location.hash.slice(1) || "library");
+</script>
+</body>
+</html>

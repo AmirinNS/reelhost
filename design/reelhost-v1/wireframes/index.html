@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reelhost wireframes</title>
+<style>
+  body { margin: 0; background: #ececec; font: 13px/1.45 system-ui, sans-serif; color: #222; }
+  header { max-width: 1400px; margin: 0 auto; padding: 24px 24px 0; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 16px; margin: 28px 0 4px; } header p, .q { color: #555; margin: 0; }
+  section { max-width: 1400px; margin: 0 auto; padding: 0 24px; }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 12px; }
+  .opt { background: #fff; border-radius: 8px; padding: 12px; }
+  .opt h3 { font-size: 14px; margin: 0 0 2px; } .opt .rec { font-size: 11px; background: #222; color: #fff; padding: 1px 6px; border-radius: 4px; margin-left: 6px; }
+  .opt p { margin: 8px 0 0; color: #444; } .opt p b { color: #222; }
+  .wf { border: 1px solid #bbb; border-radius: 4px; padding: 8px; background: #fafafa; min-height: 220px; position: relative; }
+  .bx { background: #d9d9d9; border-radius: 3px; } .dk { background: #555; } .ln { height: 8px; background: #cfcfcf; border-radius: 2px; margin: 4px 0; }
+  .nav { height: 18px; margin-bottom: 8px; display: flex; gap: 6px; } .nav .bx { flex: 0 0 40px; } .nav .bx:last-child { margin-left: auto; background: #888; }
+  .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .g4 > div { aspect-ratio: 16/11; position: relative; }
+  .tag { position: absolute; font-size: 9px; background: #fff; border: 1px solid #999; padding: 0 3px; border-radius: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 10px; } td, th { border-bottom: 1px solid #ccc; padding: 4px 3px; text-align: left; } th { color: #666; font-weight: 600; }
+  .thumb { width: 34px; height: 20px; background: #d0d0d0; display: inline-block; vertical-align: middle; border-radius: 2px; }
+  .player { aspect-ratio: 16/9; background: #555; border-radius: 3px; }
+  .split { display: grid; grid-template-columns: 1fr 34%; gap: 8px; }
+  .panel { border: 1px dashed #888; border-radius: 3px; padding: 6px; font-size: 10px; background: #fff; }
+  .modal { position: absolute; inset: 28% 16% auto; background: #fff; border: 1px solid #777; border-radius: 4px; padding: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); font-size: 10px; }
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.35); border-radius: 4px; }
+  .tabs { display: flex; gap: 10px; font-size: 10px; border-bottom: 1px solid #bbb; margin: 6px 0; } .tabs span.on { border-bottom: 2px solid #222; font-weight: 600; }
+  .drop { border: 2px dashed #999; border-radius: 4px; height: 70px; display: grid; place-items: center; color: #777; font-size: 11px; }
+  .prog { display: grid; grid-template-columns: 1fr 80px; gap: 6px; align-items: center; font-size: 10px; margin-top: 6px; } .bar { height: 6px; background: #ddd; border-radius: 3px; overflow: hidden; } .bar i { display: block; height: 100%; background: #555; }
+  .states { background: #fff; border-radius: 8px; padding: 12px 16px; margin: 12px 0 48px; columns: 2; }
+  .states li { margin-bottom: 4px; break-inside: avoid; }
+</style>
+</head>
+<body>
+<header>
+  <h1>reelhost wireframes: structure only</h1>
+  <p>Grayscale on purpose. Pick one layout per screen. The look comes later from the A + B direction.</p>
+</header>
+
+<section>
+  <h2>1. Video library</h2>
+  <p class="q">Owner's home after login. Core job: find a video, see its status, act on it.</p>
+  <div class="row">
+    <div class="opt">
+      <h3>1A. Poster grid<span class="rec">recommended</span></h3>
+      <div class="wf"><div class="nav"><div class="bx"></div><div class="bx"></div><div class="bx"></div></div>
+        <div class="ln" style="width:40%"></div>
+        <div class="g4" style="margin-top:6px">
+          <div class="bx"><span class="tag" style="right:2px;bottom:2px">12:48</span></div><div class="bx"><span class="tag" style="left:2px;top:2px">Processing 62%</span></div><div class="bx"><span class="tag" style="left:2px;top:2px">Failed · Retry</span></div><div class="bx"><span class="tag" style="right:2px;bottom:2px">8:03</span></div>
+          <div class="bx"></div><div class="bx"></div><div class="bx"></div><div class="bx"></div>
+        </div></div>
+      <p><b>Why:</b> posters make videos recognisable at a glance, the Plex trait you liked, and status sits on the poster itself.</p>
+      <p><b>Trade-off:</b> weaker for sorting by views or date across 100+ videos.</p>
+    </div>
+    <div class="opt">
+      <h3>1B. Table</h3>
+      <div class="wf"><div class="nav"><div class="bx"></div><div class="bx"></div><div class="bx"></div></div>
+        <table><tr><th></th><th>Title</th><th>Status</th><th>Length</th><th>Privacy</th><th>Views</th></tr>
+          <tr><td><span class="thumb"></span></td><td>Lesson 3: Grouping…</td><td>Ready</td><td>12:48</td><td>Unlisted</td><td>214</td></tr>
+          <tr><td><span class="thumb"></span></td><td>Lesson 5: Plotting…</td><td>62%</td><td>n/a</td><td>Private</td><td>0</td></tr>
+          <tr><td><span class="thumb"></span></td><td>Course trailer</td><td>Failed</td><td>n/a</td><td>Public</td><td>0</td></tr>
+          <tr><td><span class="thumb"></span></td><td>Lesson 4: Joins…</td><td>Ready</td><td>14:02</td><td>Unlisted</td><td>97</td></tr></table></div>
+      <p><b>Why:</b> fastest to scan and sort, like the Vimeo video manager.</p>
+      <p><b>Trade-off:</b> looks like an admin panel and loses the media feel.</p>
+    </div>
+    <div class="opt">
+      <h3>1C. Grid with a list toggle</h3>
+      <div class="wf"><div class="nav"><div class="bx"></div><div class="bx"></div><div class="bx"></div></div>
+        <div style="display:flex;justify-content:space-between"><div class="ln" style="width:40%"></div><span style="font-size:10px">[Grid | List]</span></div>
+        <div class="g4" style="margin-top:6px"><div class="bx"></div><div class="bx"></div><div class="bx"></div><div class="bx"></div><div class="bx"></div><div class="bx"></div><div class="bx"></div><div class="bx"></div></div></div>
+      <p><b>Why:</b> both views, so the owner chooses.</p>
+      <p><b>Trade-off:</b> two layouts to build and test for a v1 demo.</p>
+    </div>
+  </div>
+
+  <h2>2. Watch page: where share and embed sit</h2>
+  <p class="q">Core job: watch. Second job for the owner: hand out a link or an embed code.</p>
+  <div class="row">
+    <div class="opt">
+      <h3>2A. Inline panel under the title<span class="rec">recommended</span></h3>
+      <div class="wf"><div class="split"><div><div class="player"></div><div class="ln" style="width:70%;margin-top:6px"></div><div class="ln" style="width:50%"></div>
+        <div style="font-size:10px;margin:4px 0">[Share] [Embed] [Edit]</div>
+        <div class="panel"><div class="tabs"><span class="on">Link</span><span>Embed</span></div>Expires: [1 h | 1 day | 7 days]<br>[ signed URL ……… ] [Copy]</div></div>
+        <div><div class="ln"></div><div class="bx" style="height:24px;margin:4px 0"></div><div class="bx" style="height:24px;margin:4px 0"></div><div class="bx" style="height:24px"></div></div></div></div>
+      <p><b>Why:</b> the video stays visible while the owner copies a link, and Share or Embed opens the panel on the matching tab.</p>
+      <p><b>Trade-off:</b> pushes the description down while the panel is open.</p>
+    </div>
+    <div class="opt">
+      <h3>2B. Right side panel</h3>
+      <div class="wf"><div class="split"><div><div class="player"></div><div class="ln" style="width:70%;margin-top:6px"></div><div class="ln" style="width:50%"></div></div>
+        <div class="panel"><div class="tabs"><span class="on">Link</span><span>Embed</span><span>Settings</span></div>Expires: [1 h|1 d|7 d]<br>[ URL… ][Copy]<br><br>Allowed domains<br>[ + add ]</div></div></div>
+      <p><b>Why:</b> the owner's tools are always one glance away, like a studio sidebar.</p>
+      <p><b>Trade-off:</b> it replaces the "In this library" list, and viewers who are not the owner see an empty column.</p>
+    </div>
+    <div class="opt">
+      <h3>2C. Modal</h3>
+      <div class="wf"><div class="player" style="width:66%"></div><div class="ln" style="width:45%;margin-top:6px"></div><div class="ln" style="width:30%"></div>
+        <div class="dim"></div><div class="modal"><div class="tabs"><span class="on">Link</span><span>Embed</span></div>Expires: [1 h | 1 day | 7 days]<br>[ URL ……… ][Copy]</div></div>
+      <p><b>Why:</b> keeps the page clean, the YouTube-style share box.</p>
+      <p><b>Trade-off:</b> covers the video, and embed settings (allowed domains) get cramped.</p>
+    </div>
+  </div>
+
+  <h2>3. Upload</h2>
+  <p class="q">Core job: drop a file and know it is being processed.</p>
+  <div class="row">
+    <div class="opt">
+      <h3>3A. Upload page with a progress list<span class="rec">recommended</span></h3>
+      <div class="wf"><div class="nav"><div class="bx"></div><div class="bx"></div><div class="bx"></div></div><div class="drop">Drop a video or [Choose file] · max 2 GB</div>
+        <div class="prog"><span>phone-clip.mp4 · Uploading</span><div class="bar"><i style="width:70%"></i></div></div>
+        <div class="prog"><span>lesson-5.mov · Processing 40%</span><div class="bar"><i style="width:40%"></i></div></div>
+        <div class="prog"><span>notes.txt · Not a video</span><div class="bar"></div></div></div>
+      <p><b>Why:</b> one place shows upload and transcoding progress and rejections with plain reasons.</p>
+      <p><b>Trade-off:</b> one more page in the nav.</p>
+    </div>
+    <div class="opt">
+      <h3>3B. Upload modal from the library</h3>
+      <div class="wf"><div class="g4"><div class="bx"></div><div class="bx"></div><div class="bx"></div><div class="bx"></div><div class="bx"></div><div class="bx"></div></div><div class="dim"></div><div class="modal"><div class="drop" style="height:40px">Drop a video</div><div class="prog"><span>clip.mp4</span><div class="bar"><i style="width:55%"></i></div></div></div></div>
+      <p><b>Why:</b> no page change, and the new video appears in the grid after close.</p>
+      <p><b>Trade-off:</b> closing the modal mid-upload is easy to do by accident.</p>
+    </div>
+    <div class="opt">
+      <h3>3C. Drop anywhere on the library</h3>
+      <div class="wf"><div style="border:2px dashed #888;border-radius:4px;padding:6px"><div class="g4"><div class="bx" style="outline:2px solid #555"><span class="tag" style="left:2px;top:2px">Uploading 30%</span></div><div class="bx"></div><div class="bx"></div><div class="bx"></div><div class="bx"></div><div class="bx"></div></div></div></div>
+      <p><b>Why:</b> fastest for repeat uploaders; the new poster shows its own progress.</p>
+      <p><b>Trade-off:</b> hard to discover, and it still needs a button for touch screens.</p>
+    </div>
+  </div>
+
+  <h2>States that every screen will show</h2>
+  <ul class="states">
+    <li>Library empty: one line and a big Upload button.</li>
+    <li>Library loading: grey poster placeholders, no spinner.</li>
+    <li>Video status: Uploaded, Queued, Processing with a percentage, Ready, Failed with the reason and Retry.</li>
+    <li>Watch page while not ready: poster area shows the status in place of the player.</li>
+    <li>Upload rejected: file too large, not a video, or a broken file, each with a plain reason.</li>
+    <li>Signed link expired or tampered: a dark 403 page with "Ask the owner for a new link".</li>
+    <li>Delete: confirm dialog that names the video and says files are removed.</li>
+    <li>Copy link: the button changes to "Copied" for 2 seconds.</li>
+    <li>Embed on a domain that is not allowed: the browser blocks the frame, and the watch page explains how to add the domain.</li>
+    <li>Keyboard: Space plays or pauses, the arrow keys seek 5 s, F toggles fullscreen, and focus is visible on every control.</li>
+  </ul>
+</section>
+</body>
+</html>

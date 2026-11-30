@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>reelhost directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=Outfit:wght@400;600;700&family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;500&family=Archivo+Narrow:wght@500;700&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  /* Page chrome for the comparison sheet itself */
+  body { margin: 0; background: #e9ebee; font: 14px/1.5 system-ui, sans-serif; color: #1c2228; }
+  header.sheet { padding: 24px 24px 8px; max-width: 1400px; margin: 0 auto; }
+  header.sheet h1 { font-size: 20px; margin: 0 0 4px; }
+  header.sheet p { margin: 0; color: #56606b; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(620px, 1fr)); gap: 24px; padding: 16px 24px 48px; max-width: 1400px; margin: 0 auto; }
+  .card { background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .card > .label { padding: 12px 16px; border-bottom: 1px solid #e3e6ea; }
+  .card > .label b { font-size: 15px; }
+  .card > .label span { display: block; color: #56606b; font-size: 13px; }
+  .card > .label .tag { display: inline-block; font-size: 11px; background: #fff1d6; color: #7a4b00; padding: 1px 6px; border-radius: 4px; margin-left: 6px; }
+
+  /* Shared mock markup; each direction sets the variables and a few overrides */
+  .mock { background: var(--bg); color: var(--text); font-family: var(--font); padding: 0 0 20px; }
+  .mock nav { display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: var(--nav); border-bottom: 1px solid var(--line); }
+  .mock .brand { font-weight: 800; letter-spacing: -.01em; color: var(--text); }
+  .mock .brand i { font-style: normal; color: var(--accent); }
+  .mock nav a { color: var(--muted); text-decoration: none; font-size: 13px; }
+  .mock nav .btn-up { margin-left: auto; background: var(--accent); color: var(--on-accent); border-radius: var(--r); padding: 6px 12px; font-size: 13px; font-weight: 600; }
+  .mock .stage { background: var(--stage); padding: var(--stage-pad); }
+  .mock .player { position: relative; aspect-ratio: 16/9; border-radius: var(--player-r); overflow: hidden;
+    background: linear-gradient(135deg, #2b3a4a 0%, #13202c 55%, #0b1118 100%); }
+  .mock .player .frame { position: absolute; inset: 0; background:
+      radial-gradient(ellipse at 30% 40%, rgba(255,255,255,.10), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 2px, transparent 2px 28px); }
+  .mock .player .code { position: absolute; left: 8%; top: 22%; font: 13px/1.7 'IBM Plex Mono', monospace; color: rgba(225,235,245,.75); }
+  .mock .play { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: var(--accent); display: grid; place-items: center; }
+  .mock .play::after { content: ""; border-left: 16px solid var(--on-accent); border-top: 10px solid transparent; border-bottom: 10px solid transparent; margin-left: 4px; }
+  .mock .controls { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 14px 10px; background: linear-gradient(transparent, rgba(0,0,0,.7)); display: flex; align-items: center; gap: 10px; color: #fff; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .mock .bar { flex: 1; height: 4px; background: rgba(255,255,255,.25); border-radius: 2px; position: relative; }
+  .mock .bar b { position: absolute; left: 0; top: 0; bottom: 0; width: 34%; background: var(--accent); border-radius: 2px; }
+  .mock .bar .thumb { position: absolute; left: 34%; bottom: 12px; width: 96px; height: 54px; margin-left: -48px; border: 2px solid #fff; border-radius: 4px; background: linear-gradient(135deg,#3a4c5e,#16222e); }
+  .mock .bar .thumb::after { content: "4:21"; position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font-size: 11px; text-shadow: 0 1px 2px #000; }
+  .mock .chip { border: 1px solid rgba(255,255,255,.4); border-radius: 4px; padding: 0 6px; }
+  .mock .below { display: grid; grid-template-columns: 1fr 200px; gap: 20px; padding: 16px 20px 0; }
+  .mock .below > * { min-width: 0; }
+  .mock h2 { font-size: 20px; line-height: 1.25; margin: 0 0 6px; font-weight: var(--h-weight); letter-spacing: var(--h-track); text-transform: var(--h-case); }
+  .mock .meta { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 12px; font-variant-numeric: tabular-nums; }
+  .mock .pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--pill-bg); color: var(--pill-fg); }
+  .mock .actions { display: flex; gap: 8px; margin: 14px 0 0; }
+  .mock .actions span { border: 1px solid var(--line); border-radius: var(--r); padding: 6px 12px; font-size: 13px; color: var(--text); background: var(--surface); }
+  .mock .actions span.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+  .mock .share { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; font-size: 13px; }
+  .mock .share .row { display: flex; gap: 8px; align-items: center; }
+  .mock .share code { flex: 1; font: 12px 'IBM Plex Mono', monospace; background: var(--bg); border: 1px solid var(--line); border-radius: calc(var(--r) - 2px); padding: 5px 8px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mock .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; margin-bottom: 8px; }
+  .mock .seg span { padding: 3px 10px; font-size: 12px; color: var(--muted); }
+  .mock .seg span.on { background: var(--accent); color: var(--on-accent); }
+  .mock aside h3 { font-size: 12px; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+  .mock .item { display: grid; grid-template-columns: 72px 1fr; gap: 8px; margin-bottom: 10px; font-size: 12px; }
+  .mock .item .t { aspect-ratio: 16/9; border-radius: calc(var(--r) - 2px); background: linear-gradient(135deg,#55687b,#1e2b37); }
+  .mock .item b { display: block; font-weight: 600; line-height: 1.3; color: var(--text); }
+  .mock .item small { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .mock .st-proc { color: var(--warn); } .mock .st-fail { color: var(--danger); } .mock .st-ok { color: var(--ok); }
+
+  /* A. Screening room: Vimeo-like. Light page, dark stage, coral accent */
+  .a { --font: 'Manrope', sans-serif; --bg: #f6f6f4; --nav: #ffffff; --surface: #ffffff; --text: #16191d; --muted: #5b636c; --line: #e2e3e0;
+       --accent: #e8553e; --on-accent: #fff; --stage: #0f1114; --stage-pad: 20px 20px; --player-r: 8px; --r: 8px;
+       --pill-bg: #fde7e2; --pill-fg: #9b2c18; --warn: #a15c00; --danger: #b42318; --ok: #1d7a46; --h-weight: 800; --h-track: -.01em; --h-case: none; }
+
+  /* B. Media shelf: Plex-like. Dark and immersive, amber accent, poster-led */
+  .b { --font: 'Outfit', sans-serif; --bg: #121417; --nav: #0c0d0f; --surface: #1b1e23; --text: #eef0f3; --muted: #9aa3ad; --line: #2a2e35;
+       --accent: #f2a93b; --on-accent: #1a1204; --stage: radial-gradient(ellipse at 50% 0%, #2a2f38, #121417 70%); --stage-pad: 20px 20px 4px; --player-r: 12px; --r: 10px;
+       --pill-bg: #3a2c12; --pill-fg: #f6c877; --warn: #f2a93b; --danger: #ff7b6e; --ok: #6fd39a; --h-weight: 700; --h-track: 0; --h-case: none; }
+  .b .item .t { border-radius: 8px; box-shadow: 0 6px 16px rgba(0,0,0,.4); }
+
+  /* C. Control room: developer dashboard. Dense, monospace IDs, status pills */
+  .c { --font: 'IBM Plex Sans', sans-serif; --bg: #f3f5f7; --nav: #0e1726; --surface: #ffffff; --text: #111827; --muted: #5a6474; --line: #dfe3e8;
+       --accent: #1f8a70; --on-accent: #fff; --stage: #f3f5f7; --stage-pad: 16px 20px 0; --player-r: 4px; --r: 4px;
+       --pill-bg: #dcf3ea; --pill-fg: #135c4a; --warn: #9a5b00; --danger: #b42318; --ok: #1f8a70; --h-weight: 600; --h-track: 0; --h-case: none; }
+  .c nav .brand, .c nav .brand i { color: #fff; } .c nav a { color: #a8b3c4; }
+  .c .meta { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+  .c .below { grid-template-columns: 1fr 220px; }
+
+  /* D. Native: plain Bootstrap 5 conventions, system fonts, Bootstrap blue */
+  .d { --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; --bg: #ffffff; --nav: #f8f9fa; --surface: #ffffff; --text: #212529; --muted: #6c757d; --line: #dee2e6;
+       --accent: #0d6efd; --on-accent: #fff; --stage: #ffffff; --stage-pad: 16px 20px 0; --player-r: 6px; --r: 6px;
+       --pill-bg: #e7f1ff; --pill-fg: #084298; --warn: #997404; --danger: #b02a37; --ok: #146c43; --h-weight: 600; --h-track: 0; --h-case: none; }
+
+  /* E. Wildcard, Clapper slate: black and white, condensed caps, record-red accent */
+  .e { --font: 'Archivo', sans-serif; --bg: #fafafa; --nav: #0a0a0a; --surface: #ffffff; --text: #0a0a0a; --muted: #4d4d4d; --line: #0a0a0a;
+       --accent: #e5231b; --on-accent: #fff; --stage: #0a0a0a; --stage-pad: 0; --player-r: 0; --r: 0;
+       --pill-bg: #0a0a0a; --pill-fg: #fff; --warn: #8a5a00; --danger: #c01810; --ok: #0a6b33; --h-weight: 800; --h-track: .01em; --h-case: uppercase; }
+  .e nav .brand, .e nav .brand i { color: #fff; } .e nav a { color: #bdbdbd; font-family: 'Archivo Narrow', sans-serif; text-transform: uppercase; letter-spacing: .08em; }
+  .e .stage { border-bottom: 6px solid; border-image: repeating-linear-gradient(90deg,#0a0a0a 0 18px,#fafafa 18px 36px) 6; }
+  .e .play { border-radius: 0; }
+  .e h2 { font-family: 'Archivo Narrow', sans-serif; font-size: 24px; }
+  .e .actions span, .e .share { border-width: 2px; }
+  .e aside h3 { color: var(--text); font-family: 'Archivo Narrow', sans-serif; }
+</style>
+</head>
+<body>
+<header class="sheet">
+  <h1>reelhost: five directions for the watch page</h1>
+  <p>Same content and layout in each, so only the style differs. Pick one, or mix ("colors from B, type from A").</p>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<template id="mock">
+  <div class="mock">
+    <nav><span class="brand">reel<i>host</i></span><a>Library</a><a>API keys</a><span class="btn-up">Upload</span></nav>
+    <div class="stage">
+      <div class="player">
+        <div class="frame"></div>
+        <div class="code">df.groupby("sector")["volume"]<br>&nbsp;&nbsp;.agg(["mean", "sum"])<br>&nbsp;&nbsp;.sort_values("sum")</div>
+        <div class="play"></div>
+        <div class="controls"><span>4:21 / 12:48</span><div class="bar"><b></b><div class="thumb"></div></div><span class="chip">Auto · 1080p</span><span>⛶</span></div>
+      </div>
+    </div>
+    <div class="below">
+      <div>
+        <h2>Lesson 3: Grouping data with pandas</h2>
+        <div class="meta"><span class="pill">Unlisted</span><span>12:48</span><span>1080p · 720p · 360p</span><span>214 views</span><span>Uploaded 26 Nov 2026</span></div>
+        <div class="actions"><span class="primary">Share</span><span>Embed</span><span>Edit</span></div>
+        <div class="share">
+          <div class="seg"><span class="on">Link</span><span>Embed</span></div>
+          <div class="row"><span>Expires in</span><div class="seg" style="margin:0"><span>1 hour</span><span class="on">1 day</span><span>7 days</span></div></div>
+          <div class="row" style="margin-top:8px"><code>reelhost.example.com/watch/6748c1?t=1764412800.9f3a2c…</code><span class="pill">Copy</span></div>
+        </div>
+      </div>
+      <aside>
+        <h3>In this library</h3>
+        <div class="item"><div class="t"></div><div><b>Lesson 4: Joins and merges</b><small class="st-ok">Ready · 14:02</small></div></div>
+        <div class="item"><div class="t"></div><div><b>Lesson 5: Plotting basics</b><small class="st-proc">Processing 62%</small></div></div>
+        <div class="item"><div class="t"></div><div><b>Course trailer</b><small class="st-fail">Failed · Retry</small></div></div>
+      </aside>
+    </div>
+  </div>
+</template>
+
+<script>
+  const dirs = [
+    ["a", "A. Screening room", "Light, quiet page with a dark theatre stage around the player. Coral accent. Closest to Vimeo.", "Creators and course authors get a calm workspace, and the video still owns the screen."],
+    ["b", "B. Media shelf", "Dark and immersive, soft glow behind the player, amber accent, poster thumbnails with depth. Closest to Plex.", "Feels like a media library for viewers; long watch sessions stay easy on the eyes."],
+    ["c", "C. Control room", "Developer dashboard: navy bar, monospace metadata, status pills, tight spacing. Domain-standard for video APIs.", "Fits the API and status-heavy parts (transcoding, keys) and reads as a serious backend."],
+    ["d", "D. Native Bootstrap", "Plain Bootstrap 5 defaults with system fonts and Bootstrap blue. The safe baseline.", "Fastest to build and familiar, but says little about the product."],
+    ["e", "E. Clapper slate", "Black and white, condensed capitals, square corners, a slate-stripe edge and a record-red accent.", "Strong film identity for a portfolio piece; louder than the others.", true],
+  ];
+  const grid = document.getElementById("grid");
+  const tpl = document.getElementById("mock");
+  for (const [cls, name, desc, why, wild] of dirs) {
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<div class="label"><b>${name}</b>${wild ? '<span class="tag">wildcard</span>' : ""}<span>${desc}</span><span>For the audience: ${why}</span></div>`;
+    const m = tpl.content.cloneNode(true);
+    m.querySelector(".mock").classList.add(cls);
+    card.appendChild(m);
+    grid.appendChild(card);
+  }
+</script>
+</body>
+</html>
