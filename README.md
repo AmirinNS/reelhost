@@ -220,5 +220,23 @@ CI installs ffmpeg, starts MongoDB and Redis services, and runs pytest.
 
 ## Screenshots
 
-Screenshots and a 30 second demo GIF will be added after the public showcase is
-seeded.
+Taken from a local Docker run seeded with the owner's portfolio videos and the coursedeck
+lesson intros.
+
+![Demo: public home, search, watch page and a channel](docs/screenshots/demo.gif)
+
+| Public home | Watch page (HLS, auto quality) |
+|---|---|
+| ![Public video home with tag filters](docs/screenshots/public-home.png) | ![Watch page playing at 1080p](docs/screenshots/watch.png) |
+
+| Channel | Search |
+|---|---|
+| ![coursedeck channel page](docs/screenshots/channel.png) | ![Search results](docs/screenshots/search.png) |
+
+| Uploads page | Library |
+|---|---|
+| ![Multi-file upload with progress](docs/screenshots/upload.png) | ![Owner library](docs/screenshots/library.png) |
+
+| API keys | Phone (390 px) |
+|---|---|
+| ![API key management](docs/screenshots/api-keys.png) | ![Public home on a phone](docs/screenshots/public-home-phone.png) |
