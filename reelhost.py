@@ -9,6 +9,7 @@ from flask import (
     abort,
     flash,
     jsonify,
+    make_response,
     redirect,
     render_template,
     request,
@@ -26,9 +27,9 @@ from rq import Queue
 from waitress import serve
 
 # Local
-from modules import delivery, items, jobs, signing, users, videos
+from modules import api_keys, delivery, items, jobs, signing, users, videos
 from sources import config, seo
-from sources.auth import User, init_login
+from sources.auth import User, forbid_demo, init_login
 from sources.config import (
     APP_ENV,
     DEBUG,
@@ -67,6 +68,7 @@ init_login(app)   # flask-login + unique index on users.email
 # slack covers the multipart headers and the title field.
 app.config["MAX_CONTENT_LENGTH"] = (MAX_UPLOAD_MB + 1) * 1024 * 1024
 videos.ensure_indexes(db)   # owner/created_at and privacy/status lookups
+api_keys.ensure_indexes(db)   # unique hashes and per-owner key listing
 
 # The transcoding worker reads jobs off this Redis queue.
 QUEUE_NAME = "reelhost"
@@ -82,6 +84,16 @@ def _safe_next(target):
         return None
     parsed = urlparse(target)
     return target if not parsed.netloc and not parsed.scheme else None
+
+
+@app.after_request
+def refuse_cross_site_framing(response):
+    """Stop other sites from framing owner pages (clickjacking). /embed sets
+    its own frame-ancestors list, which this leaves alone."""
+    if "Content-Security-Policy" not in response.headers:
+        response.headers["Content-Security-Policy"] = "frame-ancestors 'self'"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    return response
 
 
 @app.context_processor
@@ -223,6 +235,7 @@ def watch(video_id):
         video=video,
         is_owner=is_owner,
         ready=video["status"] == "ready",
+        embed_url=url_for("embed", video_id=video_id, t=token, _external=True),
         manifest_url=url_for("serve_hls", video_id=video_id, filename="master.m3u8", t=token),
         poster_url=url_for("serve_media", video_id=video_id, filename="poster.jpg", t=token),
         vtt_url=url_for("serve_media", video_id=video_id, filename="thumbs.vtt", t=token),
@@ -232,6 +245,32 @@ def watch(video_id):
                       if is_owner else []),
         default_link_seconds=DEMO_LINK_CHOICES[0][0] if is_owner and current_user.is_demo else DEFAULT_LINK_SECONDS,
     )
+
+
+@app.route("/embed/<video_id>")
+def embed(video_id):
+    """Chrome-free player for an iframe on an allowed site."""
+    video = videos.get_video(db, video_id)
+    if video is None:
+        abort(404)
+    if not delivery.can_open_page(video, _viewer_id(), request.args.get("t")):
+        return render_template("link_expired.html"), 403
+    token = signing.sign(video_id, signing.expires_in(_token_seconds(video)))
+    domains = video.get("embed_domains") or []
+    response = make_response(render_template(
+        "embed.html",
+        video=video,
+        ready=video["status"] == "ready",
+        manifest_url=url_for("serve_hls", video_id=video_id, filename="master.m3u8", t=token),
+        poster_url=url_for("serve_media", video_id=video_id, filename="poster.jpg", t=token),
+        vtt_url=url_for("serve_media", video_id=video_id, filename="thumbs.vtt", t=token),
+        sprite_url=url_for("serve_media", video_id=video_id, filename="sprite.jpg", t=token),
+    ))
+    response.headers["Content-Security-Policy"] = (
+        "frame-ancestors " + " ".join(domains) if domains else "frame-ancestors 'none'"
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @app.route("/v/<video_id>/hls/<path:filename>")
@@ -267,6 +306,26 @@ def serve_media(video_id, filename):
     return _media_response(path, token, rewrite=path.suffix == ".vtt")
 
 
+@app.route("/videos/<video_id>/embed-domains", methods=["POST"])
+@login_required
+def change_video_embed_domains(video_id):
+    _owned_video(video_id)
+    try:
+        video = videos.change_embed_domain(
+            db, video_id, request.form.get("domain", ""),
+            remove=request.form.get("action") == "remove",
+        )
+    except ValueError as exc:
+        if _wants_json():
+            return jsonify(ok=False, error=str(exc)), 400
+        flash(str(exc), "danger")
+        return redirect(url_for("watch", video_id=video_id))
+    if _wants_json():
+        return jsonify(ok=True, embed_domains=video["embed_domains"])
+    flash("Allowed sites saved.", "success")
+    return redirect(url_for("watch", video_id=video_id) + "#embed")
+
+
 @app.route("/videos/<video_id>/privacy", methods=["POST"])
 @login_required
 def set_video_privacy(video_id):
@@ -287,6 +346,139 @@ def set_video_privacy(video_id):
     else:
         flash(f"Privacy saved. This video is now {updated['privacy']}.", "success")
     return redirect(url_for("watch", video_id=video_id))
+
+
+# ---------- API keys and the e-learning API ----------
+
+
+@app.route("/api-keys")
+@login_required
+def api_keys_page():
+    forbid_demo()
+    return render_template("api_keys.html", keys=api_keys.list_keys(db, current_user.get_id()))
+
+
+@app.route("/api-keys", methods=["POST"])
+@login_required
+def create_api_key():
+    forbid_demo()
+    raw, _ = api_keys.create_key(db, current_user.get_id(), request.form.get("label", ""))
+    # Render once after the redirect. Never put the raw key in logs or storage.
+    flash(f"Copy it now. This key will not be shown again: {raw}", "key")
+    return redirect(url_for("api_keys_page"))
+
+
+@app.route("/api-keys/<key_id>/revoke", methods=["POST"])
+@login_required
+def revoke_api_key(key_id):
+    forbid_demo()
+    if not api_keys.revoke_key(db, current_user.get_id(), key_id):
+        abort(404)
+    flash("API key revoked.", "success")
+    return redirect(url_for("api_keys_page"))
+
+
+def _api_unauthorized():
+    response = jsonify(success=False, error="Unauthorized", code=401,
+                       message="Provide a valid API key as a Bearer token.")
+    response.status_code = 401
+    response.headers["WWW-Authenticate"] = "Bearer"
+    return response
+
+
+def _api_owner():
+    """Bearer key owner id, or the scaffold's JSON 401/403 error."""
+    forbid_demo()
+    scheme, _, raw = request.headers.get("Authorization", "").partition(" ")
+    document = api_keys.verify_key(db, raw) if scheme.lower() == "bearer" else None
+    if document is None:
+        return None, _api_unauthorized()
+    owner = document["owner_id"]
+    owner_doc = db.users.find_one({"_id": owner}, {"is_demo": 1})
+    if owner_doc is None:
+        return None, _api_unauthorized()
+    if owner_doc.get("is_demo"):
+        abort(403)
+    return owner, None
+
+
+def _api_video(video):
+    video_id = str(video["_id"])
+    result = {
+        "id": video_id,
+        "title": video["title"],
+        "status": video["status"],
+        "duration": video.get("duration") or 0,
+        "width": video.get("width") or 0,
+        "height": video.get("height") or 0,
+        "rungs": video.get("rungs") or [],
+        "privacy": video["privacy"],
+        "created_at": video["created_at"],
+    }
+    if video["status"] == "ready":
+        # Metadata links must open private videos too. These are read-only
+        # URLs with the same seven-day ceiling as API-minted links.
+        token = signing.sign(video_id, signing.expires_in(MAX_LINK_SECONDS))
+        result["poster_url"] = config.SITE_URL + url_for(
+            "serve_media", video_id=video_id, filename="poster.jpg", t=token
+        )
+        result["watch_url"] = config.SITE_URL + url_for(
+            "watch", video_id=video_id, t=token
+        )
+    return result
+
+
+@app.route("/api/v1/videos")
+def api_list_videos():
+    owner, error = _api_owner()
+    if error is not None:
+        return error
+    found = videos.list_videos(db, owner)
+    return jsonify(videos=[_api_video(video) for video in found])
+
+
+@app.route("/api/v1/videos/<video_id>")
+def api_get_video(video_id):
+    owner, error = _api_owner()
+    if error is not None:
+        return error
+    video = videos.get_video(db, video_id)
+    if video is None or not videos.is_owner(video, owner):
+        abort(404)
+    return jsonify(video=_api_video(video))
+
+
+MAX_LINK_SECONDS = 7 * 24 * 3600
+
+
+@app.route("/api/v1/videos/<video_id>/links", methods=["POST"])
+@csrf.exempt
+def api_create_link(video_id):
+    owner, error = _api_owner()
+    if error is not None:
+        return error
+    video = videos.get_video(db, video_id)
+    if video is None or not videos.is_owner(video, owner):
+        abort(404)
+    if video["status"] != "ready":
+        abort(409, description="The video is not ready.")
+    payload = request.get_json(silent=True)
+    if payload is None:
+        payload = {}
+    if not isinstance(payload, dict):
+        abort(400, description="Send a JSON object.")
+    seconds = payload.get("expires_in", DEFAULT_LINK_SECONDS)
+    if isinstance(seconds, bool) or not isinstance(seconds, int) or not 1 <= seconds <= MAX_LINK_SECONDS:
+        abort(400, description=f"expires_in must be between 1 and {MAX_LINK_SECONDS} seconds.")
+    expires_at = signing.expires_in(seconds)
+    token = signing.sign(str(video["_id"]), expires_at)
+    playlist = url_for("serve_hls", video_id=video["_id"], filename="master.m3u8", t=token)
+    embed = url_for("embed", video_id=video["_id"], t=token)
+    return jsonify(
+        playlist_url=config.SITE_URL + playlist,
+        embed_url=config.SITE_URL + embed,
+        expires_at=expires_at,
+    ), 201
 
 
 @app.route("/")

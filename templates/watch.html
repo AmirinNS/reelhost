@@ -85,8 +85,9 @@
                 <button class="btn btn-rh" type="button" id="btn-share"
                         data-bs-toggle="modal" data-bs-target="#share-modal" data-tab="link"
                         {% if not ready %}disabled{% endif %}>Share link</button>
-                <button class="btn btn-ghost" type="button" id="btn-embed" disabled
-                        aria-disabled="true" title="Embeds arrive in a later update">Embed</button>
+                <button class="btn btn-ghost" type="button" id="btn-embed"
+                        data-bs-toggle="modal" data-bs-target="#share-modal" data-tab="embed"
+                        {% if not ready %}disabled aria-disabled="true"{% endif %}>Embed</button>
                 <button class="btn btn-ghost" type="button"
                         data-delete data-delete-title="{{ video.title }}"
                         data-delete-url="{{ url_for('delete_video', video_id=video._id) }}">Delete</button>
@@ -136,9 +137,10 @@
                                 aria-controls="pane-link" aria-selected="true">Link</button>
                     </li>
                     <li class="nav-item">
-                        <button class="nav-link disabled" id="tab-embed" type="button" role="tab"
-                                aria-disabled="true" aria-selected="false"
-                                title="Embeds arrive in a later update">Embed</button>
+                        <button class="nav-link" id="tab-embed" type="button" role="tab"
+                                data-bs-toggle="tab" data-bs-target="#pane-embed"
+                                aria-controls="pane-embed" aria-selected="false"
+                                {% if not ready %}disabled aria-disabled="true"{% endif %}>Embed</button>
                     </li>
                     <li class="nav-item">
                         <button class="nav-link" id="tab-privacy" type="button" role="tab"
@@ -163,6 +165,46 @@
                         <p class="text-muted-rh mt-2 mb-0" style="font-size:13px">
                             Anyone with this link can watch until <span class="tnum" id="share-until"></span>.
                             Making a new link does not cancel older ones.
+                        </p>
+                    </div>
+                    <div class="tab-pane fade" id="pane-embed" role="tabpanel" aria-labelledby="tab-embed">
+                        <span class="label-sm" id="sites-label">Allowed sites</span>
+                        <div id="embed-domains" class="mb-2">
+                            {% for domain in video.embed_domains %}
+                            <span class="domain">{{ domain }}
+                                <button type="button" data-remove-domain="{{ domain }}"
+                                        aria-label="Remove {{ domain }}">✕</button>
+                            </span>
+                            {% endfor %}
+                        </div>
+                        <form method="post" action="{{ url_for('change_video_embed_domains', video_id=video._id) }}"
+                              id="embed-domain-form" class="d-flex gap-2 mb-2">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input class="form-control" id="embed-domain" name="domain" maxlength="253"
+                                   placeholder="Add a site, for example learn.example.com"
+                                   aria-label="Add a site" required>
+                            <button class="btn btn-ghost" type="submit">Add</button>
+                        </form>
+                        <p class="text-muted-rh mb-4" style="font-size:13px">
+                            Browsers block the player on any site not in this list.
+                            <span id="embed-domain-status" role="status" aria-live="polite"></span>
+                        </p>
+                        <label class="label-sm" for="embed-code">Embed code</label>
+                        <textarea class="mono" rows="4" id="embed-code" readonly data-base-url="{{ embed_url }}">&lt;iframe src="{{ embed_url }}" width="640" height="360" allow="fullscreen" allowfullscreen&gt;&lt;/iframe&gt;</textarea>
+                        <div class="d-flex gap-2 mt-2 align-items-center flex-wrap">
+                            <button class="btn btn-rh" type="button" data-copy="embed-code">Copy code</button>
+                            <label class="text-muted-rh mb-0" style="font-size:13px" for="embed-size">Size</label>
+                            <select class="form-select" id="embed-size" style="width:auto">
+                                <option value="640x360">640 × 360</option>
+                                <option value="960x540">960 × 540</option>
+                                <option value="responsive">Responsive</option>
+                            </select>
+                        </div>
+                        <p class="text-muted-rh mt-3 mb-0" style="font-size:13px">
+                            This link expires with the player token.
+                            {% if not current_user.is_demo %}
+                            For a course integration, the API can mint an embed link with an expiry of up to 7 days.
+                            {% endif %}
                         </p>
                     </div>
                     <div class="tab-pane fade" id="pane-privacy" role="tabpanel" aria-labelledby="tab-privacy">

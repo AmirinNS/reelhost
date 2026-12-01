@@ -193,9 +193,8 @@ def test_the_share_modal_offers_the_three_expiry_choices(owner_client, ready_vid
     assert "Link expires in" in body
     assert "Anyone with this link can watch until" in body
     assert "Copy" in body
-    # The Embed tab is Phase D, so it is present but disabled.
     assert 'id="tab-embed"' in body
-    assert "Embeds arrive in a later update" in body
+    assert 'aria-controls="pane-embed"' in body
 
 
 def test_every_expiry_choice_mints_its_own_valid_link(owner_client, ready_video):

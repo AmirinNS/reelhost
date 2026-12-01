@@ -156,6 +156,89 @@ function initShareModal() {
     });
 }
 
+function initEmbedSettings() {
+    const form = document.getElementById("embed-domain-form");
+    if (!form) {
+        return;
+    }
+    const input = document.getElementById("embed-domain");
+    const list = document.getElementById("embed-domains");
+    const status = document.getElementById("embed-domain-status");
+
+    function show(domains) {
+        list.textContent = "";
+        domains.forEach((domain) => {
+            const chip = document.createElement("span");
+            chip.className = "domain";
+            chip.appendChild(document.createTextNode(domain));
+            const remove = document.createElement("button");
+            remove.type = "button";
+            remove.dataset.removeDomain = domain;
+            remove.setAttribute("aria-label", "Remove " + domain);
+            remove.textContent = "✕";
+            chip.appendChild(remove);
+            list.appendChild(chip);
+        });
+    }
+
+    function save(domain, remove) {
+        status.textContent = "Saving…";
+        const data = new FormData(form);
+        data.set("domain", domain);
+        data.set("action", remove ? "remove" : "add");
+        fetch(form.action, {
+            method: "POST",
+            body: data,
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+        }).then((response) => response.json()).then((data) => {
+            if (!data.ok) {
+                status.textContent = data.error || "Could not save. Try again.";
+                return;
+            }
+            show(data.embed_domains);
+            input.value = "";
+            status.textContent = "Allowed sites saved.";
+        }).catch(() => {
+            status.textContent = "Could not save. Try again.";
+        });
+    }
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (input.value.trim()) {
+            save(input.value.trim(), false);
+        }
+    });
+    list.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-remove-domain]");
+        if (button) {
+            save(button.dataset.removeDomain, true);
+        }
+    });
+
+    const code = document.getElementById("embed-code");
+    const size = document.getElementById("embed-size");
+    if (code && size) {
+        const base = code.dataset.baseUrl;
+        function updateCode() {
+            const value = size.value;
+            if (value === "responsive") {
+                code.value = '<div style="position:relative;padding-top:56.25%">'
+                    + '<iframe src="' + base + '" title="Video player"'
+                    + ' style="position:absolute;inset:0;width:100%;height:100%;border:0"'
+                    + ' allow="fullscreen" allowfullscreen></iframe></div>';
+            } else {
+                const dimensions = value.split("x");
+                code.value = '<iframe src="' + base + '" width="' + dimensions[0]
+                    + '" height="' + dimensions[1] + '" title="Video player"'
+                    + ' allow="fullscreen" allowfullscreen></iframe>';
+            }
+        }
+        size.addEventListener("change", updateCode);
+        updateCode();
+    }
+}
+
 function initPrivacyForm() {
     const form = document.getElementById("privacy-form");
     if (!form) {
@@ -366,6 +449,7 @@ document.addEventListener("DOMContentLoaded", () => {
     initDeleteModal();
     initCopyButtons();
     initShareModal();
+    initEmbedSettings();
     initPrivacyForm();
     initQuickUpload();
     initUploadsPage();

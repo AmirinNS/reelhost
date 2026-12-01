@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}API keys · {{ site_name }}{% endblock %}
+{% block meta_robots %}noindex,nofollow{% endblock %}
+{% block content %}
+<div class="rh-shell py-4">
+    <div class="lib-head">
+        <h1>API keys</h1>
+    </div>
+    <div class="row gy-4">
+        <div class="col-lg-5">
+            <form method="post" action="{{ url_for('create_api_key') }}" class="p-4 rh-surface rounded">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="form-label" for="key-label">Key label</label>
+                <input class="form-control" id="key-label" name="label" maxlength="80"
+                       placeholder="For example, Course app" required>
+                <p class="form-text">Use a label that tells you where this key is used.</p>
+                <button class="btn btn-rh" type="submit">Create API key</button>
+            </form>
+            <p class="text-muted-rh mt-3" style="font-size:13px">
+                Send the key as <code>Authorization: Bearer &lt;key&gt;</code> to <code>/api/v1</code>.
+                Keys are stored as SHA-256 hashes. Revoking a key takes effect immediately.
+            </p>
+        </div>
+        <div class="col-lg-7">
+            {% if keys %}
+            <div class="uplist mt-0">
+                {% for key in keys %}
+                <div class="uprow">
+                    <div>
+                        <b>{{ key.label }}</b>
+                        <small>Created {{ key.created_at | viewdate }}</small>
+                    </div>
+                    <div></div>
+                    <div>
+                        {% if key.revoked_at %}
+                        <span class="st st-failed">Revoked</span>
+                        {% else %}
+                        <span class="st st-ready">Active</span>
+                        <form method="post" action="{{ url_for('revoke_api_key', key_id=key._id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-sm btn-bad" type="submit">Revoke</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty">
+                <h2>No API keys yet</h2>
+                <p class="text-muted-rh mb-0">Create one to let the e-learning app read your videos.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

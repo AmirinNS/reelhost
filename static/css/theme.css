@@ -1016,6 +1016,44 @@ textarea.mono {
     display: block;
 }
 
+.rh-surface {
+    background: var(--rh-surface);
+    color: var(--rh-text);
+    border: 1px solid var(--rh-line);
+}
+
+.rh-key-alert {
+    overflow-wrap: anywhere;
+}
+
+.rh-key-alert code {
+    display: block;
+    overflow-wrap: anywhere;
+    margin-top: 4px;
+    font-size: 13px;
+}
+
+.uplist form {
+    margin-top: 8px;
+}
+
+.embed-page {
+    padding: 0;
+    display: grid;
+    min-height: 100vh;
+    place-items: center;
+    background: var(--rh-canvas);
+}
+
+.embed-stage {
+    width: 100%;
+}
+
+.embed-stage .rh-player {
+    width: 100%;
+    border-radius: 0;
+}
+
 /* ---------- Uploads page and quick modal ---------- */
 .drop {
     border: 2px dashed var(--rh-line);

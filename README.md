@@ -5,7 +5,7 @@ into multi-quality HLS with a poster and scrub thumbnails, and the owner shares
 it through expiring signed links or an embed on allowed sites. A later
 e-learning repo uses reelhost as its video backend through a small JSON API.
 
-Phases A to C2 of the plan are built. Phase A covers the Flask baseline, email
+Phases A to D of the plan are built. Phase A covers the Flask baseline, email
 and password accounts, and the infrastructure (Redis, RQ, Docker Compose, CI).
 Phase B adds the upload pipeline: uploads are checked with ffprobe, then a
 background worker builds an HLS ladder (360p, 720p and 1080p, skipping rungs
@@ -17,7 +17,11 @@ public videos, and expiring HMAC-signed links that travel into every playlist
 and thumbnail URL. Phase C2 adds a shared demo login with tight limits (3
 videos, 20 MB and 60 seconds each, no public videos, one-hour links) and a
 nightly reset script, plus a `REGISTRATION_OPEN` setting that closes sign-up.
-Embeds, the API and the public showcase are planned, not built. The design system is in `DESIGN.md`.
+Phase D adds embeds (an iframe player that only allowed sites can frame,
+enforced with CSP frame-ancestors), per-user API keys stored as SHA-256 hashes,
+and a Bearer-authenticated JSON API under `/api/v1` that lists videos and
+mints signed playlist and embed links for up to seven days. The public
+showcase is planned, not built. The design system is in `DESIGN.md`.
 
 ## Stack
 

@@ -18,6 +18,9 @@
                     <li><hr class="dropdown-divider"></li>
                     <li><a class="dropdown-item" href="{{ url_for('upload') }}">Uploads</a></li>
                     <li><a class="dropdown-item" href="{{ url_for('library') }}">Library</a></li>
+                    {% if not current_user.is_demo %}
+                    <li><a class="dropdown-item" href="{{ url_for('api_keys_page') }}">API keys</a></li>
+                    {% endif %}
                     <li><hr class="dropdown-divider"></li>
                     <li><a class="dropdown-item" href="{{ url_for('logout') }}">Log out</a></li>
                 </ul>

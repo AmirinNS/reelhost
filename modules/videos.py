@@ -1,6 +1,7 @@
 """Video documents. Pure functions over the `videos` collection."""
 import shutil
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from bson.errors import InvalidId
 from bson.objectid import ObjectId
@@ -124,6 +125,47 @@ def set_privacy(db, video_id, privacy):
     if privacy not in PRIVACY_LEVELS:
         return None
     db.videos.update_one({"_id": _object_id(video_id)}, {"$set": {"privacy": privacy}})
+    return get_video(db, video_id)
+
+
+def normalize_embed_domain(value):
+    """A CSP host source: hostname or hostname:port, with no scheme or path.
+
+    Bare hosts work over HTTP and HTTPS. IDNA keeps Unicode domains usable,
+    and urlsplit's port check rejects values outside 1 to 65535.
+    """
+    raw = (value or "").strip().lower()
+    if not raw or len(raw) > 253 or any(char in raw for char in " \t\r\n/\\?#@*;'\""):
+        raise ValueError("Enter a site such as learn.example.com or localhost:5075.")
+    try:
+        parsed = urlsplit("//" + raw)
+        host = parsed.hostname
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("Enter a valid site and port, such as localhost:5075.") from exc
+    if not host or parsed.username is not None or parsed.password is not None or parsed.path:
+        raise ValueError("Enter a site such as learn.example.com or localhost:5075.")
+    try:
+        host = host.encode("idna").decode("ascii")
+    except UnicodeError as exc:
+        raise ValueError("Enter a valid site name.") from exc
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{host}:{port}" if port is not None else host
+
+
+def set_embed_domains(db, video_id, domains):
+    """Replace a video's normalised allowed-site list."""
+    normalized = list(dict.fromkeys(normalize_embed_domain(domain) for domain in domains))
+    db.videos.update_one({"_id": _object_id(video_id)}, {"$set": {"embed_domains": normalized}})
+    return get_video(db, video_id)
+
+
+def change_embed_domain(db, video_id, domain, remove=False):
+    """Add or remove one allowed site. Returns the updated document."""
+    normalized = normalize_embed_domain(domain)
+    operation = "$pull" if remove else "$addToSet"
+    db.videos.update_one({"_id": _object_id(video_id)}, {operation: {"embed_domains": normalized}})
     return get_video(db, video_id)
 
 
