@@ -4,7 +4,7 @@
 {% block body_class %}rh-dark{% endblock %}
 {% block main_class %}watch-page{% endblock %}
 {% block title %}{{ video.title }} · {{ site_name }}{% endblock %}
-{% block meta_robots %}noindex,nofollow{% endblock %}
+{% block meta_robots %}{% if video.privacy == 'public' and ready %}index,follow{% else %}noindex,nofollow{% endif %}{% endblock %}
 {% block meta_description %}Watch “{{ video.title }}” on {{ site_name }}.{% endblock %}
 {% block content %}
 <div class="watch-stage">
@@ -89,6 +89,8 @@
                         data-bs-toggle="modal" data-bs-target="#share-modal" data-tab="embed"
                         {% if not ready %}disabled aria-disabled="true"{% endif %}>Embed</button>
                 <button class="btn btn-ghost" type="button"
+                        data-bs-toggle="modal" data-bs-target="#edit-modal">Edit details</button>
+                <button class="btn btn-ghost" type="button"
                         data-delete data-delete-title="{{ video.title }}"
                         data-delete-url="{{ url_for('delete_video', video_id=video._id) }}">Delete</button>
             </div>
@@ -98,10 +100,20 @@
             </p>
             {% endif %}
             {% endif %}
+            {% if video.description %}<div class="desc">{{ video.description }}</div>{% endif %}
+            {% if video.credit or video.license or video.license_url %}
+            <p class="credit-line">
+                {% if video.credit %}{{ video.credit }}{% if video.license or video.license_url %},{% endif %}{% endif %}
+                {% if video.license %}{% if video.license_url %}<a href="{{ video.license_url }}" target="_blank" rel="noopener">{{ video.license }}</a>{% else %}{{ video.license }}{% endif %}{% elif video.license_url %}<a href="{{ video.license_url }}" target="_blank" rel="noopener">Source</a>{% endif %}
+            </p>
+            {% endif %}
+            {% if owner_channel %}
+            <p class="credit-line">More from <a href="{{ url_for('channel_page', channel=owner_channel.slug) }}">{{ owner_channel.name }}</a></p>
+            {% endif %}
         </div>
-        {% if is_owner and rail %}
+        {% if rail %}
         <aside class="col-lg-4 rail">
-            <h2>In this library</h2>
+            <h2>{{ 'In this library' if is_owner else 'Up next' }}</h2>
             {% for item in rail %}
             <a href="{{ url_for('watch', video_id=item._id) }}">
                 <div class="ri">{{ poster(item) }}</div>
@@ -119,6 +131,7 @@
 
 {% if is_owner %}
 {% include "_delete_modal.html" %}
+{% include "_edit_modal.html" %}
 {% endif %}
 
 {% if is_owner %}

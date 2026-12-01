@@ -54,6 +54,46 @@ def ensure_indexes(db):
     db.videos.create_index([("privacy", 1), ("status", 1)])
 
 
+def normalize_tags(value):
+    """Up to five unique lower-case tags, each at most 24 characters."""
+    if not isinstance(value, (list, tuple)):
+        return []
+    result = []
+    for tag in value:
+        cleaned = str(tag).strip().lower()[:24]
+        if cleaned and cleaned not in result:
+            result.append(cleaned)
+        if len(result) == 5:
+            break
+    return result
+
+
+def normalize_http_url(value):
+    """Only web links may be rendered as a viewer's licence/source link."""
+    raw = (value or "").strip()
+    try:
+        parsed = urlsplit(raw)
+        valid = parsed.scheme in ("http", "https") and parsed.hostname
+    except ValueError:
+        valid = False
+    return raw if valid else ""
+
+
+def set_details(db, video_id, title, description="", tags=None, credit="",
+                license="", license_url=""):
+    """Replace an owner-editable video's metadata."""
+    fields = {
+        "title": (title or "").strip()[:200],
+        "description": (description or "").strip(),
+        "tags": normalize_tags(tags),
+        "credit": (credit or "").strip()[:200],
+        "license": (license or "").strip()[:200],
+        "license_url": normalize_http_url(license_url),
+    }
+    db.videos.update_one({"_id": _object_id(video_id)}, {"$set": fields})
+    return get_video(db, video_id)
+
+
 def create_video(db, owner_id, title, filename):
     doc = {
         "owner_id": _object_id(owner_id),
@@ -69,6 +109,11 @@ def create_video(db, owner_id, title, filename):
         "rungs": [],
         "embed_domains": [],
         "views": 0,
+        "description": "",
+        "tags": [],
+        "credit": "",
+        "license": "",
+        "license_url": "",
         "created_at": utcnow(),
     }
     return db.videos.insert_one(doc).inserted_id
@@ -76,6 +121,8 @@ def create_video(db, owner_id, title, filename):
 
 def set_status(db, video_id, status, **fields):
     """Set the status plus any extra fields; returns the updated document."""
+    if "tags" in fields:
+        fields["tags"] = normalize_tags(fields["tags"])
     if status == "failed":
         fields.setdefault("error", "Unknown error")
     else:
@@ -192,7 +239,7 @@ def check_video_limit(db, owner_id, maximum):
         )
 
 
-def save_upload(db, owner_id, title, file_storage, max_bytes, max_seconds=None):
+def save_upload(db, owner_id, title, file_storage, max_bytes, max_seconds=None, tags=None):
     """Create the video, stream the upload to disk, then probe it.
 
     Returns (video_id, probe result). Raises UploadRejected and leaves nothing
@@ -226,6 +273,7 @@ def save_upload(db, owner_id, title, file_storage, max_bytes, max_seconds=None):
     except Exception:
         delete_video(db, video_id)
         raise
+    set_details(db, video_id, title or source_name, tags=tags)
     return video_id, info
 
 

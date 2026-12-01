@@ -1,0 +1,32 @@
+<div class="modal fade" id="edit-modal" tabindex="-1" aria-labelledby="edit-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" method="post" action="{{ url_for('edit_video_details', video_id=video._id) }}">
+            <div class="modal-header">
+                <h2 class="modal-title" id="edit-modal-title">Edit details</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="form-label" for="edit-title">Title</label>
+                <input class="form-control mb-3" id="edit-title" name="title" maxlength="200" value="{{ video.title }}" required>
+                <label class="form-label" for="edit-description">Description</label>
+                <textarea class="form-control mb-3" id="edit-description" name="description" rows="4">{{ video.description or '' }}</textarea>
+                <label class="form-label" for="edit-tags">Tags</label>
+                <input class="form-control mb-3" id="edit-tags" name="tags" maxlength="200"
+                       value="{{ video.tags | join(', ') }}" aria-describedby="edit-tags-help">
+                <div class="form-text mb-3" id="edit-tags-help">Comma separated. Up to 5 tags, 24 characters each.</div>
+                <label class="form-label" for="edit-credit">Creator credit</label>
+                <input class="form-control mb-3" id="edit-credit" name="credit" maxlength="200" value="{{ video.credit or '' }}">
+                <label class="form-label" for="edit-license">Licence</label>
+                <input class="form-control mb-3" id="edit-license" name="license" maxlength="200" value="{{ video.license or '' }}">
+                <label class="form-label" for="edit-license-url">Licence or source link</label>
+                <input class="form-control" id="edit-license-url" name="license_url" type="url" maxlength="2000"
+                       value="{{ video.license_url or '' }}" placeholder="https://">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" type="button" data-bs-dismiss="modal">Cancel</button>
+                <button class="btn btn-rh" type="submit">Save details</button>
+            </div>
+        </form>
+    </div>
+</div>

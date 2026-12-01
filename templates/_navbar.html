@@ -2,10 +2,22 @@
     <div class="rh-shell rh-nav-inner">
         <a class="rh-brand" href="{{ url_for('index') }}">reel<i>host</i></a>
         <div class="rh-nav-links">
+            {% if public_page and not current_user.is_authenticated %}
+            <a class="rh-nav-link{% if request.endpoint == 'index' %} rh-on{% endif %}" href="{{ url_for('index') }}">Home</a>
+            <a class="rh-nav-link" href="{{ url_for('index') }}#about">About</a>
+            {% else %}
             <a class="rh-nav-link{% if request.endpoint == 'library' %} rh-on{% endif %}" href="{{ url_for('library') }}">Library</a>
             <a class="rh-nav-link{% if request.endpoint == 'upload' %} rh-on{% endif %}" href="{{ url_for('upload') }}">Uploads</a>
+            {% endif %}
         </div>
         <div class="rh-nav-right">
+            {% if public_page and not current_user.is_authenticated %}
+            <form class="rh-search" method="get" action="{{ url_for('search') }}" role="search">
+                <label class="visually-hidden" for="nav-search">Search videos</label>
+                <input class="form-control form-control-sm" id="nav-search" type="search" name="q" maxlength="100" placeholder="Search videos" value="{{ query or '' }}">
+                <button class="btn btn-ghost btn-sm" type="submit">Search</button>
+            </form>
+            {% endif %}
             {% if current_user.is_authenticated %}
             <button class="btn btn-rh" type="button" data-bs-toggle="modal" data-bs-target="#quick-upload">+ Upload</button>
             <div class="dropdown">
@@ -26,8 +38,8 @@
                 </ul>
             </div>
             {% else %}
-            <a class="btn btn-ghost" href="{{ url_for('login') }}">Log in</a>
-            {% if registration_open %}
+            <a class="btn btn-ghost" href="{{ url_for('login') }}">Sign in</a>
+            {% if not public_page and registration_open %}
             <a class="btn btn-rh" href="{{ url_for('register') }}">Register</a>
             {% endif %}
             {% endif %}
@@ -56,6 +68,9 @@
                 <label class="label-sm" for="quick-title">Title</label>
                 <input class="form-control mb-3" id="quick-title" name="title" maxlength="200"
                        placeholder="Optional, defaults to the file name">
+                <label class="label-sm" for="quick-tags">Tags</label>
+                <input class="form-control mb-3" id="quick-tags" name="tags" maxlength="200"
+                       placeholder="Comma separated, up to 5">
                 <div class="drop" id="quick-drop" data-upload-url="{{ url_for('upload') }}">
                     <div class="big">Drop one video</div>
                     <p class="text-muted-rh mb-3">MP4, MOV, MKV or WebM · up to {{ max_upload_mb }} MB</p>

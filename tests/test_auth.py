@@ -125,8 +125,9 @@ def test_navbar_shows_auth_state(logged_in_client):
 
 def test_navbar_shows_guest_state(client):
     response = client.get("/")
-    assert b">Log in<" in response.data
-    assert b">Register<" in response.data
+    assert b">Sign in<" in response.data
+    assert b">Register<" not in response.data
+    assert b">Register<" in client.get("/login").data
 
 
 @pytest.mark.parametrize("method", ["GET", "POST"])

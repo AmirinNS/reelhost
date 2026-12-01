@@ -14,6 +14,7 @@ from flask import (
     render_template,
     request,
     send_file,
+    session,
     url_for,
 )
 from flask_limiter import Limiter
@@ -27,7 +28,7 @@ from rq import Queue
 from waitress import serve
 
 # Local
-from modules import api_keys, delivery, items, jobs, signing, users, videos
+from modules import api_keys, channels, delivery, jobs, showcase, signing, users, videos
 from sources import config, seo
 from sources.auth import User, forbid_demo, init_login
 from sources.config import (
@@ -69,6 +70,8 @@ init_login(app)   # flask-login + unique index on users.email
 app.config["MAX_CONTENT_LENGTH"] = (MAX_UPLOAD_MB + 1) * 1024 * 1024
 videos.ensure_indexes(db)   # owner/created_at and privacy/status lookups
 api_keys.ensure_indexes(db)   # unique hashes and per-owner key listing
+channels.ensure_indexes(db)
+showcase.ensure_indexes(db)
 
 # The transcoding worker reads jobs off this Redis queue.
 QUEUE_NAME = "reelhost"
@@ -222,18 +225,32 @@ def watch(video_id):
     viewer = _viewer_id()
     if not delivery.can_open_page(video, viewer, request.args.get("t")):
         return render_template("link_expired.html"), 403
-    videos.record_view(db, video_id)
     is_owner = videos.is_owner(video, viewer)
+    # Shortcut: cap the cookie's viewed-video list at 200 ids, dropping the
+    # oldest. Upgrade to server-side sessions if this becomes a bottleneck.
+    viewed = session.setdefault("viewed_videos", {})
+    if not viewed.get(video_id):
+        videos.record_view(db, video_id)
+        video["views"] = (video.get("views") or 0) + 1
+        viewed[video_id] = True
+        if len(viewed) > 200:
+            viewed.pop(next(iter(viewed)))
+        session.modified = True
     token = signing.sign(video_id, signing.expires_in(_token_seconds(video)))
-    # The rail lists the owner's other videos, so only the owner sees it.
     rail = []
     if is_owner:
         rail = [item for item in videos.list_videos(db, viewer)
                 if item["_id"] != video["_id"]][:6]
+    else:
+        rail = showcase.up_next(db, video)
+    owner_doc = db.users.find_one({"_id": video["owner_id"]}, {"channel": 1})
+    owner_channel = (owner_doc or {}).get("channel")
     return render_template(
         "watch.html",
         video=video,
         is_owner=is_owner,
+        public_page=not is_owner,
+        owner_channel=owner_channel,
         ready=video["status"] == "ready",
         embed_url=url_for("embed", video_id=video_id, t=token, _external=True),
         manifest_url=url_for("serve_hls", video_id=video_id, filename="master.m3u8", t=token),
@@ -304,6 +321,21 @@ def serve_media(video_id, filename):
     if path is None or not path.is_file():
         abort(404)
     return _media_response(path, token, rewrite=path.suffix == ".vtt")
+
+
+@app.route("/videos/<video_id>/details", methods=["POST"])
+@login_required
+def edit_video_details(video_id):
+    _owned_video(video_id)
+    videos.set_details(
+        db, video_id, request.form.get("title", ""),
+        request.form.get("description", ""),
+        request.form.get("tags", "").split(","),
+        request.form.get("credit", ""), request.form.get("license", ""),
+        request.form.get("license_url", ""),
+    )
+    flash("Video details saved.", "success")
+    return redirect(url_for("watch", video_id=video_id))
 
 
 @app.route("/videos/<video_id>/embed-domains", methods=["POST"])
@@ -483,8 +515,46 @@ def api_create_link(video_id):
 
 @app.route("/")
 def index():
-    recent = items.list_recent(db, limit=20)
-    return render_template("index.html", items=recent)
+    sort = "views" if request.args.get("sort") == "views" else "newest"
+    tag = request.args.get("tag", "").strip()
+    try:
+        page = max(1, int(request.args.get("page", 1)))
+    except ValueError:
+        page = 1
+    found, total = showcase.list_public(db, sort=sort, tag=tag, page=page)
+    owner_ids = [video["owner_id"] for video in found]
+    return render_template(
+        "public_home.html", videos=found, total=total, page=page,
+        sort=sort, tag=tag, tags=showcase.popular_tags(db),
+        channels=channels.channel_map(db, owner_ids),
+        public_page=True,
+    )
+
+
+@app.route("/search")
+def search():
+    query = request.args.get("q", "").strip()[:100]
+    if not query:
+        return redirect(url_for("index"))
+    found, total = showcase.search(db, query)
+    return render_template(
+        "public_home.html", videos=found, total=total, page=1,
+        query=query, channels=channels.channel_map(db, [video["owner_id"] for video in found]),
+        public_page=True,
+    )
+
+
+@app.route("/c/<channel>")
+def channel_page(channel):
+    owner = channels.get_channel(db, channel)
+    if owner is None:
+        abort(404)
+    found, total = showcase.list_public(db, channel_slug=channel)
+    return render_template(
+        "public_home.html", videos=found, total=total, page=1,
+        channel=owner["channel"], channels={owner["_id"]: owner["channel"]},
+        public_page=True,
+    )
 
 
 @app.route("/health")
@@ -595,6 +665,7 @@ def _save_upload(upload_file):
             upload_file,
             max_mb * 1024 * 1024,
             max_seconds=config.DEMO_MAX_SECONDS if is_demo else None,
+            tags=request.form.get("tags", "").split(","),
         )
     except videos.UploadRejected as exc:
         return _reject_upload(str(exc), as_json)

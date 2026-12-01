@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "_public_grid.html" import public_card %}
+{% block theme %}dark{% endblock %}
+{% block body_class %}rh-dark{% endblock %}
+{% block title %}{% if query %}Search · {% elif channel %}{{ channel.name }} · {% endif %}{{ site_name }}{% endblock %}
+{% block meta_description %}A public showcase of self-hosted video streaming with Flask, ffmpeg and HLS.{% endblock %}
+{% block content %}
+<div class="showcase-head">
+    {% if query %}
+    <h1>Results for “{{ query }}”</h1>
+    <p class="showcase-count tnum">{{ total }} video{{ "" if total == 1 else "s" }}</p>
+    {% elif channel %}
+    <h1>{{ channel.name }}</h1>
+    <p class="showcase-count tnum">{{ total }} video{{ "" if total == 1 else "s" }}</p>
+    {% else %}
+    <h1>Self-hosted video streaming, built with Flask, ffmpeg and HLS</h1>
+    <p class="showcase-intro">An open showcase by <a href="https://github.com/AmirinNS/reelhost" target="_blank" rel="noopener">reelhost on GitHub</a>. <a href="#about">About this project</a>.</p>
+    <nav class="tag-chips" aria-label="Filter by tag">
+        <a class="rh-chip{% if not tag %} rh-on{% endif %}" href="{{ url_for('index') }}" aria-pressed="{{ 'true' if not tag else 'false' }}">All</a>
+        {% for item in tags %}
+        <a class="rh-chip{% if tag == item %} rh-on{% endif %}" href="{{ url_for('index', tag=item) }}" aria-pressed="{{ 'true' if tag == item else 'false' }}">{{ item }}</a>
+        {% endfor %}
+    </nav>
+    <div class="seg showcase-sort" role="group" aria-label="Sort videos">
+        <a class="{% if sort != 'views' %}rh-on{% endif %}" href="{{ url_for('index', tag=tag, sort='newest') }}" aria-pressed="{{ 'true' if sort != 'views' else 'false' }}">Newest</a>
+        <a class="{% if sort == 'views' %}rh-on{% endif %}" href="{{ url_for('index', tag=tag, sort='views') }}" aria-pressed="{{ 'true' if sort == 'views' else 'false' }}">Most viewed</a>
+    </div>
+    {% endif %}
+</div>
+
+{% include "_public_grid.html" %}
+
+{% if total > page * 24 %}
+{% set args = {'page': page + 1} %}
+{% if tag %}{% set args = dict(args, tag=tag) %}{% endif %}
+{% if sort %}{% set args = dict(args, sort=sort) %}{% endif %}
+<div class="showcase-more"><a class="btn btn-ghost" href="{{ url_for('index', **args) }}">Load more</a></div>
+{% endif %}
+
+{% if not query and not channel %}
+<section class="about" id="about">
+    <h2>About this project</h2>
+    <p>reelhost is a small, self-hosted video host. Uploads become multi-quality HLS with posters and scrub previews. Owners can share expiring signed links or embed videos on approved sites. The source is <a href="https://github.com/AmirinNS/reelhost" target="_blank" rel="noopener">on GitHub</a>.</p>
+</section>
+{% endif %}
+{% endblock %}

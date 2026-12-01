@@ -1,136 +1,224 @@
 # reelhost
 
-Self-hosted video host. A user uploads a video, a background worker turns it
-into multi-quality HLS with a poster and scrub thumbnails, and the owner shares
-it through expiring signed links or an embed on allowed sites. A later
-e-learning repo uses reelhost as its video backend through a small JSON API.
+Self-hosted video hosting with multi-quality HLS, thumbnails, signed links,
+restricted embeds and a small JSON API. Anonymous visitors can browse the
+public showcase, search titles and tags, watch videos and open creator channels.
+Owners get a library, upload tools, privacy controls and video management.
 
-Phases A to D of the plan are built. Phase A covers the Flask baseline, email
-and password accounts, and the infrastructure (Redis, RQ, Docker Compose, CI).
-Phase B adds the upload pipeline: uploads are checked with ffprobe, then a
-background worker builds an HLS ladder (360p, 720p and 1080p, skipping rungs
-above the source), a poster, and a scrub-preview sprite with a WebVTT index.
-Failed jobs keep the source and can be retried. Phase C adds playback and
-sharing: a video library with grid and list views, a watch page with an hls.js
-player (quality menu, scrub previews, keyboard controls), private, unlisted and
-public videos, and expiring HMAC-signed links that travel into every playlist
-and thumbnail URL. Phase C2 adds a shared demo login with tight limits (3
-videos, 20 MB and 60 seconds each, no public videos, one-hour links) and a
-nightly reset script, plus a `REGISTRATION_OPEN` setting that closes sign-up.
-Phase D adds embeds (an iframe player that only allowed sites can frame,
-enforced with CSP frame-ancestors), per-user API keys stored as SHA-256 hashes,
-and a Bearer-authenticated JSON API under `/api/v1` that lists videos and
-mints signed playlist and embed links for up to seven days. The public
-showcase is planned, not built. The design system is in `DESIGN.md`.
+Live site: https://reelhost.amirinns.site
+
+Source: https://github.com/AmirinNS/reelhost
+
+## Features
+
+- Uploads checked with ffprobe, then transcoded in a background worker
+- H.264/AAC HLS ladder at 360p, 720p and 1080p, skipping rungs above the source
+- Poster, sprite sheet and WebVTT scrub previews
+- hls.js player with quality switching, keyboard seeking and native Safari HLS
+- Private, unlisted and public videos
+- HMAC-SHA256 signed links that expire, with tokens carried into every playlist
+- Iframe embeds restricted with CSP `frame-ancestors`
+- Public home, MongoDB text search, tag filters and channel pages
+- API keys stored only as SHA-256 hashes, plus a Bearer-authenticated JSON API
+- Shared demo login with upload limits and a nightly reset script
+
+## Architecture
+
+```text
+Browser / e-learning app
+          |
+          | HTTPS
+          v
+Cloudflare Tunnel
+          |
+          v
++---------web---------+       +--------worker--------+
+| Flask / waitress    |       | RQ worker            |
+| pages + JSON API    |       | ffprobe, ffmpeg      |
++---+-----------+-----+       +----+------------+----+
+    |           |                  |            |
+    |           +---- Redis queue -+            |
+    v                                            v
++--------- MongoDB --------+             +------media------+
+| users, videos, API keys  |             | source, HLS,    |
++--------------------------+             | poster, sprite  |
+                                         +-----------------+
+```
+
+The web and worker share MongoDB and the `MEDIA_ROOT` volume. Redis carries
+transcoding jobs. Cloudflare Tunnel exposes the web service without opening an
+inbound port on the host. Media stays on local disk in v1.
 
 ## Stack
 
-- Flask (Python), thin routes over a functional service layer
-- MongoDB through PyMongo, no ORM
-- Bootstrap 5 (CDN), Jinja2 templates, vanilla JS
+- Flask, Jinja2, Bootstrap 5 and vanilla JavaScript
+- MongoDB through PyMongo, with no ORM
 - RQ and Redis for background transcoding
-- waitress in production, the native Flask server in development and testing
+- ffmpeg and ffprobe for probing, encoding and thumbnails
+- waitress in production
+- Docker Compose for the full stack
+- pytest with a real MongoDB test database
 
-## Local setup with uv
+The approved interface tokens and layouts are documented in `DESIGN.md` and
+`design/reelhost-v1/DECISIONS.md`.
 
-ffmpeg and ffprobe are needed by the transcoding worker and by the test suite,
-which generates its video fixtures with ffmpeg at test time.
+## Quick start with Docker Compose
 
-```bash
-# 1. Sync dependencies
-uv sync
-
-# 2. Configure the environment
-cp .env.example .env   # then edit the values
-
-# 3. Start MongoDB and Redis locally, then run
-uv run python reelhost.py
-# http://localhost:5000
-```
-
-Redis is not required to boot the web process yet. The worker needs it.
-
-## Configuration
-
-Every setting lives in `.env`. Copy `.env.example` and edit it.
-
-| Setting | Default | Notes |
-|---------|---------|-------|
-| `APP_ENV` | `development` | `development`, `testing` or `production`. Production uses waitress and turns debug off. |
-| `MONGO_URI` | `mongodb://localhost:27017` | The app and MongoDB are assumed to be co-located. |
-| `DB_NAME` | `reelhost` | Database name. |
-| `SECRET_KEY` | `dev-secret-change-me` | Signs session cookies and CSRF tokens. Set a strong random value in production. |
-| `PORT` | `5000` | Port the server listens on. |
-| `REDIS_URL` | `redis://localhost:6379/0` | Redis connection for RQ jobs. |
-| `MEDIA_ROOT` | `./media` | One directory per video holds the source upload, HLS output, poster, sprite sheet and VTT file. Never commit it. |
-| `MAX_UPLOAD_MB` | `2048` | Largest source upload accepted, in megabytes. |
-| `SIGNING_KEY` | empty | HMAC key for expiring signed playback links. Required when `APP_ENV=production`, and it must differ from `SECRET_KEY`. |
-| `SITE_NAME` | `reelhost` | Site name used in meta tags. |
-| `SITE_URL` | `http://localhost:5000` | Base URL used for canonical links, robots.txt and sitemap.xml. |
-
-`MEDIA_ROOT` is gitignored. Nothing writes there yet.
-
-## Running tests
+Install Docker with Compose, then run from the repository root.
 
 ```bash
-uv run pytest
-```
-
-The suite talks to a real MongoDB, so a local `mongod` must be running on
-`mongodb://localhost:27017`. Tests use the database `reelhost_test`, which is
-emptied before each test and dropped at the end of the session. Redis is not
-needed for the current tests.
-
-`uv run ruff check .` lints the repository.
-
-## Docker Compose
-
-```bash
+cp .env.example .env
+# Set SECRET_KEY, SIGNING_KEY and SITE_URL in .env before exposing the site.
 docker compose up --build
 ```
 
-This starts four services that share a `media` volume.
-
-| Service | Image or command | Purpose |
-|---------|------------------|---------|
-| `mongo` | `mongo:7` | Database, with a healthcheck the other services wait on. |
-| `redis` | `redis:7-alpine` | Job queue for RQ. |
-| `web` | `uv run python reelhost.py` | waitress server on port 5000, `APP_ENV=production`. |
-| `worker` | `uv run rq worker reelhost` | Consumes the `reelhost` queue. ffmpeg is installed in the image. |
-
-On macOS, port 5000 is taken by Control Center, so run the stack on another
-host port.
+Open http://localhost:5000. On macOS, port 5000 is used by Control Center. Run
+on another host port instead.
 
 ```bash
 PORT=5001 docker compose up --build
 # http://localhost:5001
 ```
 
-Compose supplies fallback values for `SECRET_KEY` and `SIGNING_KEY` so the
-stack boots out of the box. Override both with real random values before
-exposing it to a network.
+Compose starts MongoDB, Redis, the web server and the transcoding worker. They
+share the `media` volume. Stop the stack with `docker compose down`. Add `-v`
+only when you intend to delete the database and all uploaded media.
 
-Bring the stack down with `docker compose down -v`.
+### Configuration
 
-## Layout
+| Setting | Default | Purpose |
+|---|---|---|
+| `APP_ENV` | `development` | `development`, `testing` or `production`. Production uses waitress with debug off. |
+| `MONGO_URI` | `mongodb://localhost:27017` | MongoDB connection URI. |
+| `DB_NAME` | `reelhost` | MongoDB database name. |
+| `SECRET_KEY` | `dev-secret-change-me` | Session and CSRF signing. Set a strong random value in production. |
+| `SIGNING_KEY` | empty | HMAC key for signed playback links. Required in production and must differ from `SECRET_KEY`. |
+| `PORT` | `5000` | Server port. Compose publishes it as the host port. |
+| `REDIS_URL` | `redis://localhost:6379/0` | RQ Redis connection. |
+| `MEDIA_ROOT` | `./media` | Source uploads, HLS output, posters, sprites and VTT files. Gitignored. |
+| `MAX_UPLOAD_MB` | `2048` | Web upload size limit. |
+| `SITE_URL` | `http://localhost:5000` | Public base URL used in metadata and API links. |
+| `REGISTRATION_OPEN` | `true` | Set to `false` for the private launch with a shared demo login. |
+| `DEMO_MAX_VIDEOS` | `3` | Maximum videos on a demo account. |
+| `DEMO_MAX_UPLOAD_MB` | `20` | Per-file demo upload limit. |
+| `DEMO_MAX_SECONDS` | `60` | Maximum probed demo video duration. |
 
-- `reelhost.py` Flask entrypoint, routes only
-- `modules/` business logic, pure functions that take `db` explicitly
-- `sources/` config and shared helpers
-- `templates/` Jinja2 templates, `base.html` plus `_navbar.html`, `_footer.html` and `_flash.html` partials
-- `static/` CSS, JS and images
-- `tests/` pytest suite
-- `plans/` feature plans in kebab-case markdown
+Never commit `.env`, `media/` or generated HLS output. Back up MongoDB and
+`MEDIA_ROOT` together. Deleting both a video document and its
+`MEDIA_ROOT/<video id>/` directory removes the video completely.
 
-## What is tested now
+## Local development with uv
 
-`tests/test_auth.py` covers register, login, logout, duplicate email, short
-passwords, the open-redirect guard on `next`, CSRF rejection, rate limiting and
-navbar state. `tests/test_clean_room.py` scans every tracked file for a hashed
-denylist of employer names, home paths and email addresses, and includes a
-self-test that proves the scanner flags them.
+Use the project virtualenv through uv. Install ffmpeg and ffprobe first.
 
-## CI
+```bash
+uv sync
+cp .env.example .env
+# Start a local MongoDB, then:
+uv run python reelhost.py
+```
 
-`.github/workflows/ci.yml` syncs dependencies with uv, installs ffmpeg, starts
-Mongo and Redis as services, and runs `uv run pytest`.
+Redis is required for uploads and the worker. Start the worker separately when
+running the web process outside Compose.
+
+```bash
+uv run rq worker reelhost
+```
+
+### Demo account
+
+```bash
+uv run python scripts/create_demo_user.py --email demo@example.com --channel-name "Demo Channel"
+```
+
+The script prompts for the password without echoing it. Demo users cannot
+publish videos, open API key pages or mint links longer than one hour.
+`scripts/reset_demo.py` deletes demo-owned videos and their media directories,
+without touching other accounts.
+
+### Seed the public showcase
+
+`scripts/demo_videos.json` ships empty. Fill it with verified HTTPS download
+URLs, local files, or both across different entries, then run on the server.
+
+```bash
+uv run python scripts/seed_demo.py \
+  --manifest scripts/demo_videos.json \
+  --owner-email showcase@example.com \
+  --channel-name "Showcase"
+```
+
+Each entry requires `title` and exactly one of `url` or `file`. Optional fields
+are `description`, `tags`, `credit`, `license` and `license_url`. Remote URLs
+must use HTTPS. Seeded videos are public and owned by a normal, non-demo
+account with no usable password. Existing entries are skipped by URL or by the
+local file's SHA-256 hash. Seeding uses the normal transcode job and runs from
+the server shell, outside the web upload limit.
+
+Asset credits belong in `docs/assets.md`.
+
+## JSON API
+
+Create a key under **Account menu > API keys**. It is shown once. Send it as a
+Bearer token.
+
+```bash
+curl -H "Authorization: Bearer $REELHOST_API_KEY" \
+  https://reelhost.amirinns.site/api/v1/videos
+
+curl -H "Authorization: Bearer $REELHOST_API_KEY" \
+  https://reelhost.amirinns.site/api/v1/videos/VIDEO_ID
+```
+
+Mint a signed playlist URL and embed URL with an expiry between 1 and 604800
+seconds (7 days). Ready videos only.
+
+```bash
+curl -X POST \
+  -H "Authorization: Bearer $REELHOST_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"expires_in":86400}' \
+  https://reelhost.amirinns.site/api/v1/videos/VIDEO_ID/links
+```
+
+Keys are owner-scoped and revocable. Demo accounts cannot use the API. API
+responses use the scaffold's JSON errors for invalid requests.
+
+## Security notes
+
+- Signed links use HMAC-SHA256 with `compare_digest`. Private media requires the
+  owner session or an unexpired token. Playlists and WebVTT files propagate the
+  token to their child resources.
+- HLS paths use `safe_join`. The thumbnail route serves only `poster.jpg`,
+  `sprite.jpg` and `thumbs.vtt`. Original `source.*` uploads are never served.
+- Every page defaults to `frame-ancestors 'self'`. `/embed/<id>` instead sets
+  the owner's allowed-site list, or `frame-ancestors 'none'` when it is empty.
+- Uploads are size-limited while streaming, probed before queueing, and checked
+  again by the worker. Forms use CSRF tokens. Auth routes are rate-limited.
+- Demo accounts have video-count, size and duration limits, capped link
+  lifetimes and no public publishing or API access.
+- Keep `SECRET_KEY` and `SIGNING_KEY` private and use different strong random
+  values. Terminate HTTPS through the tunnel or another TLS reverse proxy.
+- The Compose fallback secrets are for local evaluation only. Replace them
+  before exposing reelhost to a network.
+
+## Tests and CI
+
+The suite uses a real local MongoDB at `mongodb://localhost:27017` and a
+database named `reelhost_test`. The test fixture empties that database before
+each test and drops it after the session. Video fixtures are generated with
+ffmpeg under temporary directories and are never committed.
+
+```bash
+uv run pytest
+uv run ruff check .
+node --check static/js/app.js
+node --check static/js/player.js
+```
+
+CI installs ffmpeg, starts MongoDB and Redis services, and runs pytest.
+
+## Screenshots
+
+Screenshots and a 30 second demo GIF will be added after the public showcase is
+seeded.

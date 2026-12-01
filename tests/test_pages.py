@@ -84,7 +84,7 @@ def test_the_owner_sees_the_player_with_tokenised_urls(owner_client, ready_video
 def test_the_watch_page_counts_a_view(db, owner_client, ready_video):
     owner_client.get(f"/watch/{ready_video['_id']}")
     owner_client.get(f"/watch/{ready_video['_id']}")
-    assert videos.get_video(db, ready_video["_id"])["views"] == 2
+    assert videos.get_video(db, ready_video["_id"])["views"] == 1
 
 
 def test_a_private_video_refuses_a_visitor(client, ready_video):

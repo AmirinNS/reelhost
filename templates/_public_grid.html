@@ -1,0 +1,34 @@
+{% macro public_card(video, channels) %}
+<article class="vcard">
+    <div class="poster">
+        <a href="{{ url_for('watch', video_id=video._id) }}" aria-label="Watch {{ video.title }}">
+            <img src="{{ url_for('serve_media', video_id=video._id, filename='poster.jpg') }}" alt="" loading="lazy">
+        </a>
+        <span class="dur tnum">{{ video.duration | clock }}</span>
+    </div>
+    <h3><a href="{{ url_for('watch', video_id=video._id) }}">{{ video.title }}</a></h3>
+    <div class="meta tnum">
+        {% set channel = channels.get(video.owner_id) %}
+        {% if channel %}<a href="{{ url_for('channel_page', channel=channel.slug) }}">{{ channel.name }}</a>{% endif %}
+        <span>{{ "{:,}".format(video.views or 0) }} views</span>
+    </div>
+</article>
+{% endmacro %}
+
+{% if videos %}
+<div class="poster-grid">
+    {% for video in videos %}{{ public_card(video, channels) }}{% endfor %}
+</div>
+{% elif not query and not channel %}
+<div class="empty">
+    <h2>No public videos yet</h2>
+    <p class="text-muted-rh mb-0">The showcase is being prepared. Check back soon.</p>
+</div>
+{% else %}
+<div class="empty">
+    <h2>No videos found</h2>
+    <p class="text-muted-rh mb-0">
+        {% if query %}No results for “{{ query }}”. <a href="{{ url_for('index') }}">Clear the search</a>.{% else %}This channel has no public videos yet.{% endif %}
+    </p>
+</div>
+{% endif %}

@@ -37,10 +37,11 @@ function uploadFile(url, formData, onProgress) {
     return { done, abort: () => request.abort() };
 }
 
-function formDataFor(file, title) {
+function formDataFor(file, title, tags = "") {
     const data = new FormData();
     data.append("file", file, file.name);
     data.append("title", title || "");
+    data.append("tags", tags);
     data.append("csrf_token", csrfToken());
     return data;
 }
@@ -278,6 +279,7 @@ function initQuickUpload() {
     }
     const input = document.getElementById("quick-file");
     const title = document.getElementById("quick-title");
+    const tags = document.getElementById("quick-tags");
     const pick = document.getElementById("quick-pick");
     const progress = document.getElementById("quick-progress");
     const errorPanel = document.getElementById("quick-error");
@@ -307,7 +309,7 @@ function initQuickUpload() {
     function start(file) {
         filename.textContent = file.name;
         showBody(progress);
-        active = uploadFile(url, formDataFor(file, title.value), (fraction) => {
+        active = uploadFile(url, formDataFor(file, title.value, tags.value), (fraction) => {
             const percent = Math.round(fraction * 100);
             bar.style.width = percent + "%";
             statusText.textContent = "Uploading " + percent + "%";
@@ -381,7 +383,9 @@ function initUploadsPage() {
         const row = document.createElement("div");
         row.className = "uprow";
         row.innerHTML =
-            '<div><b></b><small class="tnum">Waiting</small></div>' +
+            '<div><b></b><label class="visually-hidden">Tags</label>' +
+            '<input class="form-control form-control-sm uprow-tags mb-1" maxlength="200" placeholder="Tags, comma separated">' +
+            '<small class="tnum">Waiting</small></div>' +
             '<div class="pbar2"><i></i></div>' +
             '<div class="d-flex gap-2 align-items-center justify-content-end">' +
             '<span class="st st-uploaded">Uploaded</span></div>';
@@ -399,7 +403,8 @@ function initUploadsPage() {
         const bar = row.querySelector(".pbar2 i");
         const pill = row.querySelector(".st");
         try {
-            const job = uploadFile(url, formDataFor(file, ""), (fraction) => {
+            const tags = row.querySelector(".uprow-tags");
+            const job = uploadFile(url, formDataFor(file, "", tags.value), (fraction) => {
                 const percent = Math.round(fraction * 100);
                 bar.style.width = percent + "%";
                 note.textContent = "Uploading " + percent + "%";
@@ -410,6 +415,7 @@ function initUploadsPage() {
             pill.className = "st st-queued";
             pill.textContent = "Queued";
             note.textContent = "Saved. Transcoding runs in the background; reload to see progress.";
+            tags.disabled = true;
             const open = document.createElement("a");
             open.className = "btn btn-sm btn-ghost";
             open.href = result.watch_url;

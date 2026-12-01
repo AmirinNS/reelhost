@@ -20,6 +20,7 @@
     <div class="uprow">
         <div>
             <b>{{ video.source_name }}</b>
+            {% if video.tags %}<small class="d-block">{{ video.tags | join(', ') }}</small>{% endif %}
             <small class="tnum">
                 {% if video.status == "ready" %}
                 Ready · {{ video.duration | clock }} · {{ video.rungs | length }} qualities

@@ -1,6 +1,7 @@
 # User business logic. Pure functions, direct PyMongo. No classes here.
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from modules import channels
 from sources.functions import utcnow
 
 
@@ -14,6 +15,25 @@ def create_user(db, email, password):
         "is_demo": False,
     }
     return db.users.insert_one(doc).inserted_id
+
+
+def ensure_showcase_account(db, email, channel_name=None):
+    """Create a non-demo account with no usable password, or reuse one."""
+    existing = get_by_email(db, email)
+    if existing is None:
+        doc = {
+            "email": email.strip().lower(),
+            "password_hash": None,
+            "created_at": utcnow(),
+            "is_demo": False,
+        }
+        user_id = db.users.insert_one(doc).inserted_id
+        existing = get_by_email(db, email)
+    else:
+        user_id = existing["_id"]
+    if channel_name:
+        channels.set_channel(db, user_id, channel_name)
+    return user_id
 
 
 def get_by_email(db, email):
