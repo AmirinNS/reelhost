@@ -142,7 +142,15 @@ def delete_video(db, video_id):
     return True
 
 
-def save_upload(db, owner_id, title, file_storage, max_bytes):
+def check_video_limit(db, owner_id, maximum):
+    """Refuse an upload when the owner already has `maximum` videos."""
+    if maximum is not None and db.videos.count_documents({"owner_id": _object_id(owner_id)}) >= maximum:
+        raise UploadRejected(
+            f"This demo account already has {maximum} videos. Delete one before uploading another."
+        )
+
+
+def save_upload(db, owner_id, title, file_storage, max_bytes, max_seconds=None):
     """Create the video, stream the upload to disk, then probe it.
 
     Returns (video_id, probe result). Raises UploadRejected and leaves nothing
@@ -163,6 +171,10 @@ def save_upload(db, owner_id, title, file_storage, max_bytes):
         directory.mkdir(parents=True, exist_ok=True)
         _stream_to_disk(file_storage, destination, max_bytes)
         info = probe(destination)
+        if max_seconds is not None and info["duration"] > max_seconds:
+            raise UploadRejected(
+                f"Demo videos must be {max_seconds} seconds or shorter. Choose a shorter clip."
+            )
     except InvalidMedia as exc:
         delete_video(db, video_id)
         # The probe error names internal paths, so it stays out of the message.

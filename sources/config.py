@@ -30,6 +30,12 @@ MEDIA_ROOT = os.environ.get("MEDIA_ROOT", "./media")
 # Largest source upload accepted, in megabytes.
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "2048"))
 
+# Public sign-up and the tighter limits for the shared demo account.
+REGISTRATION_OPEN = os.environ.get("REGISTRATION_OPEN", "true").lower() == "true"
+DEMO_MAX_VIDEOS = int(os.environ.get("DEMO_MAX_VIDEOS", "3"))
+DEMO_MAX_UPLOAD_MB = int(os.environ.get("DEMO_MAX_UPLOAD_MB", "20"))
+DEMO_MAX_SECONDS = int(os.environ.get("DEMO_MAX_SECONDS", "60"))
+
 # HMAC key for expiring signed video links. Deliberately separate from
 # SECRET_KEY so the two can be rotated independently: SECRET_KEY guards
 # sessions and CSRF tokens, SIGNING_KEY only mints playback links.

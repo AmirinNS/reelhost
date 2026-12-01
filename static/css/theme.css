@@ -214,6 +214,17 @@ h1, h2, h3 {
     border-color: var(--rh-line);
 }
 
+/* ---------- Demo account notice ---------- */
+.rh-demo-banner {
+    background: var(--rh-warn-soft);
+    color: var(--rh-text);
+    border-bottom: 1px solid var(--rh-control);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+    padding-block: 8px;
+}
+
 /* ---------- Buttons ---------- */
 .btn {
     border-radius: var(--rh-r);

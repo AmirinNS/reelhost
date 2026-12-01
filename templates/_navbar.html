@@ -24,11 +24,21 @@
             </div>
             {% else %}
             <a class="btn btn-ghost" href="{{ url_for('login') }}">Log in</a>
+            {% if registration_open %}
             <a class="btn btn-rh" href="{{ url_for('register') }}">Register</a>
+            {% endif %}
             {% endif %}
         </div>
     </div>
 </nav>
+
+{% if current_user.is_authenticated and current_user.is_demo %}
+<div class="rh-demo-banner" role="note">
+    <div class="rh-shell">
+        Demo account: up to {{ demo_limits.videos }} videos, {{ demo_limits.mb }} MB and {{ demo_limits.seconds }} seconds each. Uploads are cleared every night.
+    </div>
+</div>
+{% endif %}
 
 {% if current_user.is_authenticated %}
 <div class="modal fade" id="quick-upload" tabindex="-1" aria-labelledby="quick-upload-title" aria-hidden="true">

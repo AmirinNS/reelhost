@@ -2,7 +2,8 @@
 # (flask-login needs an object with get_id()). This is the one sanctioned class.
 from bson.errors import InvalidId
 from bson.objectid import ObjectId
-from flask_login import LoginManager, UserMixin
+from flask import abort
+from flask_login import LoginManager, UserMixin, current_user
 
 from sources.config import db
 
@@ -22,6 +23,10 @@ class User(UserMixin):
     def email(self):
         return self.doc.get("email")
 
+    @property
+    def is_demo(self):
+        return bool(self.doc.get("is_demo", False))
+
 
 @login_manager.user_loader
 def load_user(user_id):
@@ -31,6 +36,12 @@ def load_user(user_id):
         # A malformed session cookie yields an id that is not a valid ObjectId.
         return None
     return User(doc) if doc else None
+
+
+def forbid_demo():
+    """Refuse a shared demo account. Call from routes that demo users cannot use."""
+    if current_user.is_authenticated and current_user.is_demo:
+        abort(403)
 
 
 def init_login(app):

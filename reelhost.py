@@ -27,7 +27,7 @@ from waitress import serve
 
 # Local
 from modules import delivery, items, jobs, signing, users, videos
-from sources import seo
+from sources import config, seo
 from sources.auth import User, init_login
 from sources.config import (
     APP_ENV,
@@ -87,7 +87,17 @@ def _safe_next(target):
 @app.context_processor
 def inject_globals():
     # Available in every template (footer year + baseline SEO meta).
-    ctx = {"current_year": datetime.now(UTC).year, "max_upload_mb": MAX_UPLOAD_MB}
+    is_demo = current_user.is_authenticated and current_user.is_demo
+    ctx = {
+        "current_year": datetime.now(UTC).year,
+        "max_upload_mb": config.DEMO_MAX_UPLOAD_MB if is_demo else MAX_UPLOAD_MB,
+        "registration_open": config.REGISTRATION_OPEN,
+        "demo_limits": {
+            "videos": config.DEMO_MAX_VIDEOS,
+            "mb": config.DEMO_MAX_UPLOAD_MB,
+            "seconds": config.DEMO_MAX_SECONDS,
+        },
+    }
     ctx.update(seo.default_meta())
     return ctx
 
@@ -97,6 +107,8 @@ def inject_globals():
 # Signed-link expiry choices for the share dialog: (seconds, label).
 LINK_CHOICES = ((3600, "1 hour"), (86400, "1 day"), (604800, "7 days"))
 DEFAULT_LINK_SECONDS = 86400
+# The shared demo login is public, so its links stay short-lived.
+DEMO_LINK_CHOICES = LINK_CHOICES[:1]
 
 # A watch-page token outlives the video by this much, so a viewer who leaves
 # the tab open does not lose playback mid-watch.
@@ -141,7 +153,7 @@ def _token_seconds(video):
     return (video.get("duration") or 0) + TOKEN_BUFFER_SECONDS
 
 
-def _link_choices(video_id):
+def _link_choices(video_id, choices=LINK_CHOICES):
     """(seconds, label, end time, watch URL) for each signed-link expiry.
 
     Every URL is minted up front, so switching expiry in the share dialog is a
@@ -156,7 +168,7 @@ def _link_choices(video_id):
             url_for("watch", video_id=video_id,
                     t=signing.sign(video_id, signing.expires_in(seconds))),
         )
-        for seconds, label in LINK_CHOICES
+        for seconds, label in choices
     ]
 
 
@@ -216,8 +228,9 @@ def watch(video_id):
         vtt_url=url_for("serve_media", video_id=video_id, filename="thumbs.vtt", t=token),
         sprite_url=url_for("serve_media", video_id=video_id, filename="sprite.jpg", t=token),
         rail=rail,
-        link_choices=_link_choices(video_id) if is_owner else [],
-        default_link_seconds=DEFAULT_LINK_SECONDS,
+        link_choices=(_link_choices(video_id, DEMO_LINK_CHOICES if current_user.is_demo else LINK_CHOICES)
+                      if is_owner else []),
+        default_link_seconds=DEMO_LINK_CHOICES[0][0] if is_owner and current_user.is_demo else DEFAULT_LINK_SECONDS,
     )
 
 
@@ -258,6 +271,9 @@ def serve_media(video_id, filename):
 @login_required
 def set_video_privacy(video_id):
     _owned_video(video_id)
+    # Demo uploads must never reach the public home page.
+    if current_user.is_demo and request.form.get("privacy") == "public":
+        abort(403)
     updated = videos.set_privacy(db, video_id, request.form.get("privacy", ""))
     if updated is None:
         message = "Choose private, unlisted or public."
@@ -310,6 +326,8 @@ def sitemap_xml():
 @app.route("/register", methods=["GET", "POST"])
 @limiter.limit("5 per minute", methods=["POST"])
 def register():
+    if not config.REGISTRATION_OPEN:
+        abort(404)
     if current_user.is_authenticated:
         return redirect(url_for("index"))
     if request.method == "POST":
@@ -372,13 +390,19 @@ def _save_upload(upload_file):
     as_json = _wants_json()
     if upload_file is None or not upload_file.filename:
         return _reject_upload("Choose a video file to upload.", as_json)
+    is_demo = current_user.is_demo
+    max_mb = config.DEMO_MAX_UPLOAD_MB if is_demo else MAX_UPLOAD_MB
     try:
+        videos.check_video_limit(
+            db, current_user.get_id(), config.DEMO_MAX_VIDEOS if is_demo else None
+        )
         video_id, info = videos.save_upload(
             db,
             current_user.get_id(),
             request.form.get("title", "").strip(),
             upload_file,
-            MAX_UPLOAD_MB * 1024 * 1024,
+            max_mb * 1024 * 1024,
+            max_seconds=config.DEMO_MAX_SECONDS if is_demo else None,
         )
     except videos.UploadRejected as exc:
         return _reject_upload(str(exc), as_json)
@@ -451,7 +475,7 @@ def _owned_video(video_id):
 def _upload_context():
     return {
         "videos": videos.list_videos(db, current_user.get_id()),
-        "max_upload_mb": MAX_UPLOAD_MB,
+        "max_upload_mb": config.DEMO_MAX_UPLOAD_MB if current_user.is_demo else MAX_UPLOAD_MB,
     }
 
 

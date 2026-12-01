@@ -11,6 +11,7 @@ def create_user(db, email, password):
         "email": email.strip().lower(),
         "password_hash": generate_password_hash(password),
         "created_at": utcnow(),
+        "is_demo": False,
     }
     return db.users.insert_one(doc).inserted_id
 
