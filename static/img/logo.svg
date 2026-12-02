@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 164 40" width="164" height="40" role="img" aria-label="reelhost">
+  <g transform="translate(0 4)">
+    <rect width="32" height="32" rx="7" fill="#e8553e"/>
+    <rect x="6" y="6" width="4" height="4" rx="1.2" fill="#ffffff"/>
+    <rect x="6" y="14" width="4" height="4" rx="1.2" fill="#ffffff"/>
+    <rect x="6" y="22" width="4" height="4" rx="1.2" fill="#ffffff"/>
+    <path d="M14 9.8Q14 8 15.5 9l9 6q1.5 1 0 2l-9 6q-1.5 1-1.5-.8Z" fill="#ffffff"/>
+  </g>
+  <text x="42" y="28" font-family="Manrope, 'Helvetica Neue', Arial, sans-serif" font-size="25" font-weight="800" letter-spacing="-0.4"><tspan fill="#16191d">reel</tspan><tspan fill="#c63f29">host</tspan></text>
+</svg>

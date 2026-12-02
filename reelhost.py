@@ -14,6 +14,7 @@ from flask import (
     render_template,
     request,
     send_file,
+    send_from_directory,
     session,
     url_for,
 )
@@ -560,6 +561,13 @@ def channel_page(channel):
 @app.route("/health")
 def health():
     return jsonify({"status": "ok", "env": APP_ENV})
+
+
+@app.route("/favicon.ico")
+def favicon():
+    return send_from_directory(
+        app.static_folder, "favicon.ico", mimetype="image/vnd.microsoft.icon"
+    )
 
 
 @app.route("/robots.txt")

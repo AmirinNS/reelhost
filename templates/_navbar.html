@@ -1,6 +1,6 @@
 <nav class="rh-nav" aria-label="Main">
     <div class="rh-shell rh-nav-inner">
-        <a class="rh-brand" href="{{ url_for('index') }}">reel<i>host</i></a>
+        <a class="rh-brand d-inline-flex align-items-center" href="{{ url_for('index') }}"><img class="me-2" src="{{ url_for('static', filename='img/mark.svg') }}" alt="" width="24" height="24" aria-hidden="true">reel<i>host</i></a>
         <div class="rh-nav-links">
             {% if public_page and not current_user.is_authenticated %}
             <a class="rh-nav-link{% if request.endpoint == 'index' %} rh-on{% endif %}" href="{{ url_for('index') }}">Home</a>
