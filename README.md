@@ -1,3 +1,5 @@
+<img src="static/img/logo.svg" alt="reelhost" width="164" height="40">
+
 # reelhost
 
 Self-hosted video hosting with multi-quality HLS, thumbnails, signed links,
@@ -183,6 +185,18 @@ curl -X POST \
 
 Keys are owner-scoped and revocable. Demo accounts cannot use the API. API
 responses use the scaffold's JSON errors for invalid requests.
+
+### Mint a key on the server
+
+For an existing non-demo account, including showcase accounts with no usable
+password, run this on the server. The command prints only the raw key on stdout
+and writes a one-time notice to stderr. Store the key when it appears.
+
+```bash
+sudo -u reelhost .venv/bin/python scripts/create_api_key.py --email <account> --label coursedeck
+```
+
+Demo accounts cannot have API keys.
 
 ## Security notes
 
